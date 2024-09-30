@@ -1,4 +1,5 @@
 import {app, BrowserWindow, ipcMain, session} from 'electron';
+import { createProxyMiddleware } from 'http-proxy-middleware';
 import {join} from 'path';
 
 
@@ -17,6 +18,12 @@ function createWindow () {
   if (process.env.NODE_ENV === 'development') {
     const rendererPort = process.argv[2];
     mainWindow.loadURL(`http://localhost:${rendererPort}`);
+    const proxy = createProxyMiddleware({
+      target: 'https://live.douyin.com',
+      changeOrigin: true
+    });
+    app.use(proxy)
+
   }
   else {
     mainWindow.loadFile(join(app.getAppPath(), 'renderer', 'index.html'));
