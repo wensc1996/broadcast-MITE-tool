@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Vite + Vue template</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="text/javascript" src="/js/model.js"></script>
+    <script type="text/javascript" src="/js/signature.js"></script>
+    <script type="text/javascript" src="/js/axios.min.js"></script>
+    <script type="text/javascript" src="/js/pako.min.js"></script>
+    <script type="text/javascript" src="/js/webmssdk.js"></script>
+    <script>
+      if(window.byted_acrawler) {
+        var ddrt=7;
+        if(navigator&&navigator.hardwareConcurrency<=4) {
+          if(navigator&&navigator.deviceMemory<=2) {
+            ddrt=10;
+          } else {
+            ddrt=8.5;
+          }
+        }
+        window.byted_acrawler.init({
+          aid: 6383,
+          dfp: false,
+          ddrt: ddrt,
+          isSDK: false,
+          enableTrack: false,
+          boe: false,
+          boeHost: undefined,
+          intercept: true,
+          enablePathList: [
+            '/webcast/*',
+            '/aweme/v1/*',
+            '/aweme/v2/*',
+            '/live/*'
+          ],
+          region: "cn",
+        })
+      }
+    </script>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

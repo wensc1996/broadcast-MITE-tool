@@ -1,0 +1,43 @@
+{
+  "name": "electron-vue-template",
+  "version": "0.1.0",
+  "description": "A minimal Electron + Vue application",
+  "main": "main/main.js",
+  "scripts": {
+    "dev": "node scripts/dev-server.js",
+    "build": "node scripts/build.js && electron-builder",
+    "build:win": "node scripts/build.js && electron-builder --win",
+    "build:mac": "node scripts/build.js && electron-builder --mac",
+    "build:linux": "node scripts/build.js && electron-builder --linux"
+  },
+  "repository": "https://github.com/deluze/electron-vue-template",
+  "author": {
+    "name": "Deluze",
+    "url": "https://github.com/Deluze"
+  },
+  "devDependencies": {
+    "@tsconfig/node18": "^18.2.4",
+    "@types/node": "^18.19.54",
+    "@vitejs/plugin-vue": "^4.4.1",
+    "@vue/cli-service": "^5.0.8",
+    "@vue/tsconfig": "^0.5.1",
+    "app-builder-bin": "^4.2.0",
+    "builder-util": "^25.0.3",
+    "chalk": "^4.1.2",
+    "chokidar": "^3.5.3",
+    "electron": "^32.1.2",
+    "electron-builder": "^25.1.6",
+    "save": "^2.9.0",
+    "typescript": "^5.2.2",
+    "vite": "^4.5.0"
+  },
+  "dependencies": {
+    "@tsconfig/node18": "^18.2.4",
+    "@vue/tsconfig": "^0.5.1",
+    "http-proxy-middleware": "^3.0.2",
+    "less": "^4.2.0",
+    "vue": "^3.3.8",
+    "vue-router": "^4.4.5",
+    "vue-virtual-scroller": "^1.1.2"
+  }
+}
