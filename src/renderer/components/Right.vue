@@ -10,7 +10,28 @@
         <div class="mess-h-t">弹幕消息</div>
       </div>
       <div class="mess-c">
-        {{ chatList }}
+        <!-- {{ chatList }} -->
+        <div class="mess-l" id="mess-list">
+          <div v-for="item in chatList" class="mess-l-item">
+            <div class="item-name">{{ item.nickname }}</div>
+            <div class="item-content-box">
+              <span
+                v-if="getChatType(item.type) === 0"
+                :class="{
+                  in: item.type === 'member',
+                  text: item.type === 'chat',
+                }"
+                >{{ item.content }}</span
+              >
+              <div v-if="getChatType(item.type) == 1" class="gift">
+                <span class="desc">送出了:{{ item.gift.name }}</span>
+                <img :src="item?.gift?.url" alt="gift" />
+                <span class="num">× {{ item?.gift?.count }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- <dynamic-scroller :items="chatList" :min-item-size="32" class="mess-l" id="mess-list">
           <template v-slot="{ item, index, active }">
             <dynamic-scroller-item
@@ -41,7 +62,11 @@
         </dynamic-scroller> -->
       </div>
       <!-- 返回底部盒子 -->
-      <div v-if="isStopScroll && chatList!.length > 0" class="rt-bt-box" @click.stop="returnBottom">
+      <div
+        v-if="isStopScroll && chatList!.length > 0"
+        class="rt-bt-box"
+        @click.stop="returnBottom"
+      >
         <span>固定底部</span>
         <span class="icon">︾</span>
       </div>
@@ -97,13 +122,13 @@ function onStopScrollOfList() {
 
 <style lang="less" scoped>
 .r-box {
+  color: #fff;
   display: flex;
   flex-direction: column;
   align-items: center;
   .mess-box {
     position: relative;
     border-radius: 8px;
-    margin: 24px 0;
     width: 90%;
     flex-grow: 1;
     display: flex;
@@ -170,6 +195,7 @@ function onStopScrollOfList() {
   height: 100%;
   padding: 8px 12px;
   box-sizing: border-box;
+  max-height: 600px;
   &::-webkit-scrollbar  {
     width: 5px;
   }
@@ -189,11 +215,11 @@ function onStopScrollOfList() {
       color: #b148c6;
       line-height: 32px;
       &::before {
-        content: '[';
+        content: "[";
         margin-right: 5px;
       }
       &::after {
-        content: ']: ';
+        content: "]: ";
         margin-left: 5px;
       }
     }
@@ -230,7 +256,7 @@ function onStopScrollOfList() {
     &::before {
       font-weight: bold;
       margin: 5px 8px;
-      content: '$';
+      content: "$";
       color: #14a800;
       font-size: 18px;
     }

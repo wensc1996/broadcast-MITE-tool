@@ -19,14 +19,9 @@ let rendererPort = 0;
 async function startRenderer() {
     viteServer = await Vite.createServer({
         configFile: Path.join(__dirname, '..', 'vite.config.js'),
-        mode: 'development',
+        mode: 'development'
     });
-    const proxy = createProxyMiddleware({
-        target: 'https://live.douyin.com', // 目标服务器地址
-        changeOrigin: true,
-        pathRewrite:(path) => path.replace(/^\/dy/, '')
-    });
-    viteServer.use(proxy)
+
 
     return viteServer.listen();
 }

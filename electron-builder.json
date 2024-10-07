@@ -1,5 +1,5 @@
 {
-    "appId": "com.electron.app",
+    "appId": "com.wensc.mite_broadcast_tool",
     "directories": {
         "output": "dist"
     },
@@ -8,7 +8,7 @@
         "oneClick": false,
         "perMachine": false,
         "allowToChangeInstallationDirectory": true,
-        "shortcutName": "Electron App"
+        "shortcutName": "MITE Broadcast Tool"
     },
     "win": {
         "target": "nsis"

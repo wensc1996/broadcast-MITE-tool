@@ -6,7 +6,7 @@ axios.defaults.withCredentials = true;
  */
 export const getRoomInfoApi = function (roomNumber: string) {
   return axios
-    .get(`/dy/${roomNumber}`)// https://live.douyin.com
+    .get(process.env.NODE_ENV === 'development' ? `/dy/${roomNumber}` : `https://live.douyin.com/${roomNumber}`)// https://live.douyin.com
     .then((res: any) => {
       let html = res.data;
       // const matchRes = html.match(
@@ -62,3 +62,23 @@ export const getRoomInfoApi = function (roomNumber: string) {
       return err;
     });
 };
+export const login = (param: any) => {
+  return axios({
+    url: process.env.NODE_ENV === 'development' ? '/wensc/broadcast-login' : 'http://wensc.cn:21092/wensc/broadcast-login',
+    method: 'post',
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8'
+    },
+    data: param
+  })
+}
+
+export const checkLatestVersion = () => {
+  return axios({
+    url: process.env.NODE_ENV === 'development' ? '/wensc/check-latest-version' : 'http://wensc.cn:21092/wensc/check-latest-version',
+    method: 'post',
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8'
+    }
+  })
+}

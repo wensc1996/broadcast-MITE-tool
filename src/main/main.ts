@@ -1,33 +1,34 @@
 import {app, BrowserWindow, ipcMain, session} from 'electron';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import {join} from 'path';
-
-
+let mainWindow;
 function createWindow () {
-  const mainWindow = new BrowserWindow({
-    width: 800,
-    height: 600,
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 640,
+    useContentSize: true,
+    // autoHideMenuBar: true,
+    icon: __dirname + './static/icon.jpg', // 图标路径
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
-      nodeIntegration: false,
+      nodeIntegration: true,
       contextIsolation: true,
       webSecurity: false,
-    }
+    },
+    // backgroundColor: '#000',
+    // opacity: 0.8
+    // frame: false // 无边框（可选，取决于你的需求）
   });
+  // mainWindow.setBackgroundColor('#00000020')
 
   if (process.env.NODE_ENV === 'development') {
     const rendererPort = process.argv[2];
     mainWindow.loadURL(`http://localhost:${rendererPort}`);
-    const proxy = createProxyMiddleware({
-      target: 'https://live.douyin.com',
-      changeOrigin: true
-    });
-    app.use(proxy)
-
   }
   else {
     mainWindow.loadFile(join(app.getAppPath(), 'renderer', 'index.html'));
   }
+  mainWindow.removeMenu()
 }
 
 app.whenReady().then(() => {
@@ -37,7 +38,7 @@ app.whenReady().then(() => {
     callback({
       responseHeaders: {
         ...details.responseHeaders,
-        'Content-Security-Policy': ['script-src \'self\'']
+        // 'Content-Security-Policy': ['script-src \'self\'']
       }
     })
   })
@@ -58,3 +59,18 @@ app.on('window-all-closed', function () {
 ipcMain.on('message', (event, message) => {
   console.log(message);
 })
+
+// 自定义的事件触发刷新
+ipcMain.on('refresh-window', () => {
+  mainWindow.webContents.reload();
+});
+ipcMain.on('always-top', (event, flag) => {
+  if(flag) {
+    mainWindow.setAlwaysOnTop(true);
+  } else {
+    mainWindow.setAlwaysOnTop(false);
+  }
+});
+ipcMain.on('set-opcity', (event, opacity) => {
+  mainWindow.setOpacity(opacity)
+});

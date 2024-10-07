@@ -1,9 +1,10 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import Home from '../pages/Home.vue'
+import Login from '../pages/login/Index.vue'
 const routes = [
     {
         path: '/',
-        redirect: '/Home'
+        redirect: '/Login'
     },
     {
         path: '/Home',
@@ -12,6 +13,14 @@ const routes = [
             isInWhite: true
         },
         component: Home,
+    },
+    {
+        path: '/Login',
+        name: 'Login',
+        meta: {
+            isInWhite: true
+        },
+        component: Login,
     },
 ]
 

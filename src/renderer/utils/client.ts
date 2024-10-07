@@ -186,6 +186,7 @@ interface Gift {
   diamondCount?: number;
   // 可能为重复参数，大于0时为重复的
   repeatEnd?: number;
+  giftId: string;
 }
 
 /**
@@ -218,7 +219,8 @@ export const handleMessage = function (message: proto.Message) {
       name: '',
       count: 0,
       url: '',
-      desc: ''
+      desc: '',
+      giftId: ''
     }
   };
   switch (method) {

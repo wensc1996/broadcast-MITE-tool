@@ -1,5 +1,7 @@
 import {contextBridge, ipcRenderer} from 'electron';
-
 contextBridge.exposeInMainWorld('electronAPI', {
-  sendMessage: (message: string) => ipcRenderer.send('message', message)
+  sendMessage: (message: string) => ipcRenderer.send('message', message),
+  reload: () => ipcRenderer.send('refresh-window'),
+  alwaysTop: (flag: boolean) => ipcRenderer.send('always-top', flag),
+  setOpcity: (opacity: number) => ipcRenderer.send('set-opcity', opacity)
 })

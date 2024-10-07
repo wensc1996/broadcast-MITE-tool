@@ -629,7 +629,8 @@ interface Gift {
   name: string,
   count: number,
   url: string,
-  desc: string
+  desc: string,
+  repeatEnd: number
 }
 
 /**
@@ -641,4 +642,14 @@ interface RankItem {
   rank: number
 }
 
-declare module 'vue-virtual-scroller';
+interface DomainItem {
+  key: number,
+  sourceType: string,
+  keywords: string,
+  action: string
+}
+
+interface TriggerController{
+  playerName: string,
+  messageTriggers: DomainItem[]
+}
