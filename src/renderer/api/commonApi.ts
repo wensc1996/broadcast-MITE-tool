@@ -1,5 +1,5 @@
 axios.defaults.withCredentials = true;
-
+import { ElMessage } from "element-plus";
 /**
  * 获取房间信息
  * @param roomNumber 房间号
@@ -62,23 +62,54 @@ export const getRoomInfoApi = function (roomNumber: string) {
       return err;
     });
 };
-export const login = (param: any) => {
-  return axios({
-    url: process.env.NODE_ENV === 'development' ? '/wensc/broadcast-login' : 'http://wensc.cn:21092/wensc/broadcast-login',
-    method: 'post',
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8'
-    },
-    data: param
-  })
+
+const prefix = process.env.NODE_ENV === 'development' ? '' : 'http://wensc.cn:21092'
+export function login(param: any) {
+  return request(
+    "post",
+    `${prefix}/mite-broadcast/login`,
+    param
+  );
+}
+export function refreshLoginTokenTime(param: any) {
+  return request(
+    "post",
+    `${prefix}/mite-broadcast/refresh-token-time`,
+    param
+  );
 }
 
-export const checkLatestVersion = () => {
-  return axios({
-    url: process.env.NODE_ENV === 'development' ? '/wensc/check-latest-version' : 'http://wensc.cn:21092/wensc/check-latest-version',
-    method: 'post',
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8'
-    }
-  })
+export function logoutApi(param: any) {
+  return request(
+    "post",
+    `${prefix}/mite-broadcast/logout`,
+    param
+  );
+}
+
+
+
+export function request(method = "post", url = "", data = {}, headers = {}) {
+  return new Promise((resolve, reject) => {
+    axios({
+      method,
+      url,
+      data,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        ...headers,
+      },
+    })
+      .then((res: any) => {
+        if (res.status == 200) {
+          resolve(res.data);
+        } else {
+          resolve(res);
+        }
+      })
+      .catch((e: any) => {
+        ElMessage.error("网络错误");
+        resolve(e);
+      });
+  });
 }

@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import 'element-plus/dist/index.css'
 import './assets/styles/common.less';
 import './assets/styles/base.less';
 import router from './router';

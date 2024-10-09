@@ -1,3 +1,5 @@
+import { IgnoreMouseEventsOptions } from "electron";
+
 /**
  * Should match main/preload.ts for typescript support in renderer
  */
@@ -6,6 +8,7 @@ export default interface ElectronApi {
   sendMessage: (message: string) => void
   alwaysTop: (flag: boolean) => void;
   setOpcity: (opacity: number) => void;
+  setIgnoreMouseEvent: (ignore: boolean, options?: IgnoreMouseEventsOptions) => void
 }
 
 declare global {

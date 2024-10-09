@@ -2,11 +2,25 @@
 import { ref, reactive, provide, readonly } from "vue";
 import Left from "../components/Left.vue";
 import Right from "../components/Right.vue";
-import type { FormInstance } from "element-plus";
-
+import { ElMessage, type FormInstance } from "element-plus";
+import {triggerActionOptions, triggerTypeOptions} from '../utils/index'
+import { logoutApi } from "../api/commonApi";
+import {useRouter} from 'vue-router'
+const router = useRouter()
 const refresh = () => {
   window.electronAPI.reload();
 };
+const handleIgnoreMouse = (flag: boolean) => {
+  if(flag)  {
+    if(isAlwaysTop.value) {
+      window.electronAPI.setIgnoreMouseEvent(true, { forward: true })
+    } else {
+      window.electronAPI.setIgnoreMouseEvent(false)
+    }
+  }  else  {
+    window.electronAPI.setIgnoreMouseEvent(false)
+  }
+}
 
 const formRef = ref<FormInstance>();
 const saved = localStorage.getItem("triggerController");
@@ -26,69 +40,6 @@ const triggerController = reactive<TriggerController>(
       }
 );
 
-const triggerTypeOptions = ref([
-  {
-    value: "comment",
-    label: "评论",
-    disabled: true,
-  },
-  {
-    value: "gift",
-    label: "礼物",
-    disabled: false,
-  },
-]);
-
-const triggerActionOptions = ref([
-  {
-    value: "addRandomProperties",
-    label: "随机增加属性",
-  },
-  {
-    value: "removeRandomProperties",
-    label: "随机减少属性",
-  },
-  {
-    value: "spawnSkeleton",
-    label: "生成骷髅",
-  },
-  {
-    value: "spawnZombile",
-    label: "生成僵尸",
-  },
-  {
-    value: "spawnSpider",
-    label: "生成蜘蛛",
-  },
-  {
-    value: "spawnCreeper",
-    label: "生成苦力怕",
-  },
-  {
-    value: "spawnEntityPhaseSpider",
-    label: "生成相位蜘蛛",
-  },
-  {
-    value: "spawnEntityRevenant",
-    label: "生成亡灵",
-  },
-  {
-    value: "addXp",
-    label: "增加经验",
-  },
-  {
-    value: "subXp",
-    label: "减少经验",
-  },
-  {
-    value: "addRandomPositivePotion",
-    label: "随机增益BUFF",
-  },
-  {
-    value: "addRandomNegativePotion",
-    label: "随机负面BUFF",
-  },
-]);
 
 const removeDomain = (item: DomainItem) => {
   const index = triggerController.messageTriggers.indexOf(item);
@@ -103,17 +54,6 @@ const addDomain = () => {
     sourceType: "",
     keywords: "",
     action: "",
-  });
-};
-
-const submitForm = (formEl: FormInstance | undefined) => {
-  if (!formEl) return;
-  formEl.validate((valid) => {
-    if (valid) {
-      console.log("submit!");
-    } else {
-      console.log("error submit!");
-    }
   });
 };
 
@@ -133,6 +73,7 @@ const smallaer = ref(false);
 const isAlwaysTop = ref(false);
 const changeAlwaysTop = () => {
   isAlwaysTop.value = !isAlwaysTop.value;
+
   window.electronAPI.alwaysTop(isAlwaysTop.value);
 };
 
@@ -163,6 +104,22 @@ const handleChangeOpcity = () => {
   window.electronAPI.setOpcity(opcity.value);
 };
 
+const logout =  () => {
+  let userInfoStr = localStorage.getItem('userInfo')
+  let userInfo = userInfoStr ? JSON.parse(userInfoStr): null
+  if(userInfo){
+    logoutApi(userInfo).then((res:  any) => {
+      if(res.code == 0) {
+        ElMessage.success('退出成功')
+        localStorage.removeItem('userInfo')
+        router.push('/Login')
+      } else {
+        ElMessage.error('退出失败')
+      }
+    })
+  }
+}
+
 provide("smallaer", smallaer);
 provide("chatList", chatList);
 provide("chatList", chatList);
@@ -181,6 +138,7 @@ window.electronAPI.sendMessage("Hello from App.vue!");
       <template v-if="!smallaer">
         <el-button @click="refresh" type="primary">刷新</el-button>
         <el-button @click="clearLocalStroage" type="danger">清楚存储数据</el-button>
+        <el-button @click="logout" type="warning">退出登录</el-button>
       </template>
     </div>
     <div class="control-btn-right">
@@ -198,7 +156,7 @@ window.electronAPI.sendMessage("Hello from App.vue!");
       </div>
     </div>
   </div>
-  <div class="main row jc-sb">
+  <div class="main row jc-sb" @mouseenter="handleIgnoreMouse($event, true)" @mouseleave="handleIgnoreMouse(false)">
     <div class="left flex1" v-if="!smallaer">
       <el-form
         ref="formRef"

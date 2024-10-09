@@ -1,10 +1,9 @@
 <script lang="ts" setup>
 import { reactive, ref } from "vue";
-import type { ComponentSize, FormInstance, FormRules } from "element-plus";
-import {useRouter} from 'vue-router'
-import { checkLatestVersion, login } from "../../api/commonApi";
-import { ElMessage } from 'element-plus'
+import { ElMessage, type ComponentSize, type FormInstance, type FormRules } from "element-plus";
 import config from "../../../../config";
+import { login, refreshLoginTokenTime } from "../../api/commonApi";
+import {useRouter} from 'vue-router'
 const router = useRouter()
 // do not use same name with ref
 const loginForm = reactive({
@@ -27,28 +26,44 @@ const rules = reactive<FormRules<RuleForm>>({
     },
   ],
 });
-
+let userInfoStr = localStorage.getItem('userInfo')
+let userInfo = userInfoStr ? JSON.parse(userInfoStr): null
 const onSubmit = () => {
   login({
-    "userId": loginForm.accountNumber,
-    "password":loginForm.password
+    "account": loginForm.accountNumber,
+    "password":loginForm.password,
+    "login_token": userInfo ? userInfo.login_token : null
   }).then((res: any) => {
     console.log(res)
-    if(res.status == 200 && res.data.code == 0) {
+    if(res.code == 0) {
+      res.data.password = loginForm.password
+      userInfo = res.data
+      localStorage.setItem('userInfo', JSON.stringify(res.data))
+      refreshAliveTime()
       router.push('/Home')
     } else {
-      errorMsg.value = res.data.msg
+      ElMessage.error(res.msg)
     }
   })
 };
-const checkLatest = () => {
-  checkLatestVersion().then(res => {
-    if(res.status == 200 && res.data.version < config.version) {
-      router.push('/Home')
-    }
-  })
+const refreshAliveTime = () => {
+  let timer = setInterval(() => {
+    refreshLoginTokenTime(userInfo).then((res: any)=> {
+      if(res.code == 0) {
+        console.log('刷新token时间成功')
+      } else {
+        ElMessage.error(res.msg)
+      }
+    })
+  }, 30 * 60 * 1000)
 }
-const errorMsg = ref('')
+const checkLatest = () => {
+  // checkLatestVersion().then(res => {
+  //   if(res.status == 200 && res.data.version < config.version) {
+  //     router.push('/Home')
+  //   }
+  // })
+}
 </script>
 <template>
   <div login class="view col ai-c jc-c">
@@ -65,7 +80,6 @@ const errorMsg = ref('')
             </el-form-item>
             <el-form-item label=" ">
                 <el-button type="primary" @click="onSubmit">登录</el-button>
-                <div style="color: red;margin-left:5px">{{ errorMsg }}</div>
                 <!-- <el-button>Cancel</el-button> -->
             </el-form-item>
             </el-form>
@@ -73,7 +87,6 @@ const errorMsg = ref('')
         <div class="footer">
             如需注册：请联系QQ:1123907924
         </div>
-
       </div>
       <div class="content-right col jc-c ai-c">
         <div class="row ai-c jc-sb flex1">
@@ -91,9 +104,6 @@ div[login] {
     border: 1px solid red;
     border-radius: 5px;
     padding: 20px;
-    p{
-
-    }
     .content-left{
         padding-right: 10px;
     }

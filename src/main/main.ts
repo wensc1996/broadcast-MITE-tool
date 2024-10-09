@@ -15,7 +15,7 @@ function createWindow () {
       contextIsolation: true,
       webSecurity: false,
     },
-    // backgroundColor: '#000',
+    // backgroundColor: "rgba(0,0,0,0.1)",
     // opacity: 0.8
     // frame: false // 无边框（可选，取决于你的需求）
   });
@@ -28,7 +28,9 @@ function createWindow () {
   else {
     mainWindow.loadFile(join(app.getAppPath(), 'renderer', 'index.html'));
   }
-  mainWindow.removeMenu()
+  if (process.env.NODE_ENV !== 'development') {
+    mainWindow.removeMenu()
+  }
 }
 
 app.whenReady().then(() => {
@@ -59,7 +61,6 @@ app.on('window-all-closed', function () {
 ipcMain.on('message', (event, message) => {
   console.log(message);
 })
-
 // 自定义的事件触发刷新
 ipcMain.on('refresh-window', () => {
   mainWindow.webContents.reload();
@@ -74,3 +75,6 @@ ipcMain.on('always-top', (event, flag) => {
 ipcMain.on('set-opcity', (event, opacity) => {
   mainWindow.setOpacity(opacity)
 });
+ipcMain.on('set-ignore-mouse-events', (event, ignore, options) => {
+  mainWindow.setIgnoreMouseEvents(ignore, options)
+})

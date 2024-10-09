@@ -3,5 +3,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   sendMessage: (message: string) => ipcRenderer.send('message', message),
   reload: () => ipcRenderer.send('refresh-window'),
   alwaysTop: (flag: boolean) => ipcRenderer.send('always-top', flag),
-  setOpcity: (opacity: number) => ipcRenderer.send('set-opcity', opacity)
+  setOpcity: (opacity: number) => ipcRenderer.send('set-opcity', opacity),
+  setIgnoreMouseEvent: (ignore: boolean, options) => ipcRenderer.send('set-ignore-mouse-events', ignore, options),
 })

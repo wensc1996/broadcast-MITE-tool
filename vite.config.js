@@ -35,8 +35,8 @@ const config = defineConfig({
                 changeOrigin: true,
                 rewrite: (path) => path.replace(/^\/dy/, '')
             },
-            '/wensc':{
-                target: 'http://wensc.cn:21092',
+            '/mite-broadcast':{
+                target: 'http://127.0.0.1:7002',
                 changeOrigin: true,
             },
         }
