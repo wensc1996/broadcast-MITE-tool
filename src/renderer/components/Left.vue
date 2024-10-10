@@ -2,7 +2,7 @@
     <div class="l-box">
         <div class="dy-form">
             <div v-show="!smallaer">
-                <!-- <el-button @click="test">测试</el-button> -->
+                <el-button @click="test">测试</el-button>
                 <div class="dy-title">房间信息</div>
                 <div class="dy-room-box" :class="{
                     error: rnFlag,
@@ -163,6 +163,8 @@ function gotoConnect() {
 }
 
 const websocketStatus = ref(0);
+let userInfoStr = localStorage.getItem('userInfo')
+let userInfo = userInfoStr ? JSON.parse(userInfoStr): null
 
 /**
  * 转发消息
@@ -183,6 +185,11 @@ function relay() {
         };
         relaySocket.onopen = () => {
             websocketStatus.value = 2
+            relayMess(JSON.stringify({
+                type: 'init',
+                login_token: userInfo.login_token,
+                account: userInfo.account
+            }))
             console.log('WebSocket 连接已开启');
         }
     }
@@ -252,10 +259,11 @@ const test = () => {
         totalUserCount: 1,
         rank: [],
         gift: {
-            count: 10,
+            count: 1,
             name: '小心心',
             url: '',
-            desc: ''
+            desc: '',
+            repeatEnd: Math.round(Math.random())
         }
    }
    handleChat(message)
@@ -291,7 +299,6 @@ function handleChat(data: Mess) {
             break;
         case 'member':
             memberCount.value = data.memberCount;
-            data.gift.
             break;
         case 'like':
             likeCount.value = data.likeCount;
