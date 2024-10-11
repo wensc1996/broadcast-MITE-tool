@@ -651,5 +651,6 @@ interface DomainItem {
 
 interface TriggerController{
   playerName: string,
+  playerNameConfirm: string,
   messageTriggers: DomainItem[]
 }

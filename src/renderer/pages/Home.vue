@@ -2,7 +2,7 @@
 import { ref, reactive, provide, readonly } from "vue";
 import Left from "../components/Left.vue";
 import Right from "../components/Right.vue";
-import { ElMessage, type FormInstance } from "element-plus";
+import { Action, ElMessage,ElMessageBox , type FormInstance } from "element-plus";
 import {triggerActionOptions, triggerTypeOptions} from '../utils/index'
 import { logoutApi } from "../api/commonApi";
 import {useRouter} from 'vue-router'
@@ -29,6 +29,7 @@ const triggerController = reactive<TriggerController>(
     ? JSON.parse(saved)
     : {
         playerName: "",
+        playerNameConfirm: "",
         messageTriggers: [
           {
             key: 1,
@@ -39,6 +40,7 @@ const triggerController = reactive<TriggerController>(
         ],
       }
 );
+triggerController.playerName = triggerController.playerNameConfirm
 
 
 const removeDomain = (item: DomainItem) => {
@@ -95,9 +97,26 @@ const handleChangeTrigger = () => {
 };
 
 const clearLocalStroage = () => {
-  localStorage.removeItem("broadcastInfo");
-  localStorage.removeItem("triggerController");
-  refresh();
+  ElMessageBox.confirm(
+    '会清除所有本地暂存数据，是否确认清除？',
+    '警告',
+    {
+      confirmButtonText: '确认',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  )
+    .then(() => {
+      localStorage.removeItem("broadcastInfo");
+      localStorage.removeItem("triggerController");
+      refresh();
+      ElMessage({
+        type: 'success',
+        message: '清除成功',
+      })
+    })
+    .catch(() => {
+    })
 };
 const opcity = ref(1);
 const handleChangeOpcity = () => {
@@ -119,7 +138,11 @@ const logout =  () => {
     })
   }
 }
-
+const confirmPlayerName  = () => {
+  triggerController.playerNameConfirm = triggerController.playerName
+  handleChangeTrigger()
+  ElMessage.success('修改成功')
+}
 provide("smallaer", smallaer);
 provide("chatList", chatList);
 provide("chatList", chatList);
@@ -137,7 +160,7 @@ window.electronAPI.sendMessage("Hello from App.vue!");
     <div class="control-btn-left">
       <template v-if="!smallaer">
         <el-button @click="refresh" type="primary">刷新</el-button>
-        <el-button @click="clearLocalStroage" type="danger">清楚存储数据</el-button>
+        <el-button @click="clearLocalStroage" type="danger">清除存储数据</el-button>
         <el-button @click="logout" type="warning">退出登录</el-button>
       </template>
     </div>
@@ -175,7 +198,11 @@ window.electronAPI.sendMessage("Hello from App.vue!");
             message: '请输入玩家名称',
           }"
         >
-          <el-input v-model="triggerController.playerName" />
+          <el-input v-model="triggerController.playerName" class="suffix-button">
+            <template #suffix>
+              <el-button type="primary" @click="confirmPlayerName">确认</el-button>
+            </template>
+          </el-input>
         </el-form-item>
         <el-form-item
           v-for="(trigger, index) in triggerController.messageTriggers"

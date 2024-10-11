@@ -64,6 +64,7 @@
 import { DyClient, handleMessage } from '../utils/client';
 import { getRoomInfoApi } from '../api/commonApi';
 import { ref, inject, onMounted, type Ref } from 'vue';
+import { encrypt } from '../utils/crypto';
 
 const broadcastInfo = localStorage.getItem('broadcastInfo')
 
@@ -165,6 +166,7 @@ function gotoConnect() {
 const websocketStatus = ref(0);
 let userInfoStr = localStorage.getItem('userInfo')
 let userInfo = userInfoStr ? JSON.parse(userInfoStr): null
+console.log(userInfo)
 
 /**
  * 转发消息
@@ -185,11 +187,11 @@ function relay() {
         };
         relaySocket.onopen = () => {
             websocketStatus.value = 2
-            relayMess(JSON.stringify({
-                type: 'init',
-                login_token: userInfo.login_token,
-                account: userInfo.account
-            }))
+            // relayMess(JSON.stringify({
+            //     type: 'init',
+            //     login_token: userInfo.login_token,
+            //     account: userInfo.account
+            // }))
             console.log('WebSocket 连接已开启');
         }
     }
@@ -266,7 +268,7 @@ const test = () => {
             repeatEnd: Math.round(Math.random())
         }
    }
-   handleChat(message)
+       handleChat(message)
 }
 
 const giftMap = ref(new Map<string, Map<string, number>>());
@@ -277,7 +279,11 @@ const giftMap = ref(new Map<string, Map<string, number>>());
 function handleChat(data: Mess) {
     let type = data.type;
     let sendParams = {
-        playerName: triggerController?.playerName ?? '',
+        login_token: userInfo.login_token,
+        account: userInfo.account,
+    }
+    let encryptMessage = {
+        playerName: triggerController?.playerNameConfirm ?? '',
         type: data.type,
         nickname: data.nickname,
         content: data.content,
@@ -292,9 +298,12 @@ function handleChat(data: Mess) {
                 chatList!.pop();
             }
             if (isPushMessageToGame.value) {
-                sendParams.action = getGiftAction('comment', data.content)
+                encryptMessage.action = getGiftAction('comment', data.content)
                 //发送信息
-                relayMess(JSON.stringify(sendParams));
+                relayMess(JSON.stringify({
+                    ...sendParams,
+                    encryptMessage: encrypt(JSON.stringify(encryptMessage), userInfo.request_token)
+                }));
             }
             break;
         case 'member':
@@ -314,7 +323,7 @@ function handleChat(data: Mess) {
                 let beforeCount = beforeUser.get(data.gift.name);
                 if(beforeCount) {
                     if(data.gift.repeatEnd == 0) {
-                        sendParams.count = data.gift.count - beforeCount
+                        encryptMessage.count = data.gift.count - beforeCount
                         beforeUser.set(data.gift.name, data.gift.count)
                     } else {
                         // 标志结束，删除当前礼物信息
@@ -327,22 +336,25 @@ function handleChat(data: Mess) {
                 } else {
                     // 如果
                     if(data.gift.repeatEnd == 0) {
-                        sendParams.count = data.gift.count
+                        encryptMessage.count = data.gift.count
                         beforeUser.set(data.gift.name, data.gift.count)
                     }
                 }
             } else {
                 if(data.gift.repeatEnd == 0) {
-                    sendParams.count = data.gift.count
+                    encryptMessage.count = data.gift.count
                     let currentGiftMap = new Map()
                     currentGiftMap.set(data.gift.name, data.gift.count)
                     giftMap.value.set(data.nickname, currentGiftMap)
                 }
             }
-            if(sendParams.count > 0) {
-                sendParams.action = getGiftAction('gift', data.gift.name)
+            if(encryptMessage.count > 0) {
+                encryptMessage.action = getGiftAction('gift', data.gift.name)
                 //发送信息
-                relayMess(JSON.stringify(sendParams));
+                relayMess(JSON.stringify({
+                    ...sendParams,
+                    encryptMessage: encrypt(JSON.stringify(encryptMessage), userInfo.request_token)
+                }));
             }
             break;
         case 'social':

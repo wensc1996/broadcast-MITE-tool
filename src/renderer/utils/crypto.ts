@@ -1,16 +1,24 @@
-import crypto from 'crypto'
-// 生成 RSA 密钥对
-const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
-  modulusLength: 2048,
-});
+import CryptoJS from 'crypto-js';
+ 
+function generateToken(length: number) {
+  return CryptoJS.lib.WordArray.random(length).toString('hex');
+}
+// 加密函数
+function encrypt(text: string, secretKey: string) {
+  const iv = CryptoJS.lib.WordArray.random(8);; // 初始化向量
+  console.log({
+    'key':secretKey,
+    'iv': iv.toString(CryptoJS.enc.Hex)
+  })
+  const enStr = CryptoJS.AES.encrypt(text, CryptoJS.enc.Utf8.parse(secretKey), { 
+      iv: CryptoJS.enc.Utf8.parse(iv), 
+      mode: CryptoJS.mode.CBC,
+      padding: CryptoJS.pad.Pkcs7
+  }).toString();
+  return  iv.toString(CryptoJS.enc.Hex)+":"+enStr
+}
 
-// 要加密的数据
-const text = '小满zs';
-
-// 使用公钥进行加密
-const encrypted = crypto.publicEncrypt(publicKey, Buffer.from(text, 'utf-8'));
-
-// 使用私钥进行解密
-const decrypted = crypto.privateDecrypt(privateKey, encrypted);
-
-console.log(decrypted.toString());
+export {
+  encrypt,
+  generateToken
+}
