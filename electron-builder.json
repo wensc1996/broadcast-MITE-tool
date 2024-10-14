@@ -1,5 +1,5 @@
 {
-    "appId": "com.wensc.mite_broadcast_tool",
+    "appId": "mite-broadcast-tool",
     "directories": {
         "output": "dist"
     },
@@ -13,6 +13,7 @@
     "win": {
         "target": "nsis"
     },
+    "icon": "./src/renderer/assets/tl2pn-5na5h-001.ico",
     "linux":  {
         "target": ["snap"]
     },

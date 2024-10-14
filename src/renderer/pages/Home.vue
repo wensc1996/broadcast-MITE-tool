@@ -3,7 +3,7 @@ import { ref, reactive, provide, readonly } from "vue";
 import Left from "../components/Left.vue";
 import Right from "../components/Right.vue";
 import { Action, ElMessage,ElMessageBox , type FormInstance } from "element-plus";
-import {triggerActionOptions, triggerTypeOptions} from '../utils/index'
+import {triggerActionOptions, triggerTypeOptions, formatDate} from '../utils/index'
 import { logoutApi } from "../api/commonApi";
 import {useRouter} from 'vue-router'
 const router = useRouter()
@@ -122,10 +122,9 @@ const opcity = ref(1);
 const handleChangeOpcity = () => {
   window.electronAPI.setOpcity(opcity.value);
 };
-
+let userInfoStr = localStorage.getItem('userInfo')
+let userInfo = userInfoStr ? JSON.parse(userInfoStr): null
 const logout =  () => {
-  let userInfoStr = localStorage.getItem('userInfo')
-  let userInfo = userInfoStr ? JSON.parse(userInfoStr): null
   if(userInfo){
     logoutApi(userInfo).then((res:  any) => {
       if(res.code == 0) {
@@ -159,9 +158,15 @@ window.electronAPI.sendMessage("Hello from App.vue!");
   <div class="row jc-sb" style="border-bottom: 1px solid #aaa; padding: 10px 20px">
     <div class="control-btn-left">
       <template v-if="!smallaer">
-        <el-button @click="refresh" type="primary">刷新</el-button>
-        <el-button @click="clearLocalStroage" type="danger">清除存储数据</el-button>
-        <el-button @click="logout" type="warning">退出登录</el-button>
+        <div>
+          <el-button @click="refresh" type="primary">刷新</el-button>
+          <el-button @click="clearLocalStroage" type="danger">清除存储数据</el-button>
+          <el-button @click="logout" type="warning">退出登录</el-button>
+        </div>
+        <div v-if="userInfo" class="user-info">
+          <div class="user-info-item">账号：{{ userInfo.account }}</div>
+          <div class="user-info-item">开始时间：{{ formatDate(new Date(userInfo.start_date)) }} 结束时间：{{ formatDate(new Date(userInfo.end_date)) }}</div>
+        </div>
       </template>
     </div>
     <div class="control-btn-right">
@@ -198,11 +203,7 @@ window.electronAPI.sendMessage("Hello from App.vue!");
             message: '请输入玩家名称',
           }"
         >
-          <el-input v-model="triggerController.playerName" class="suffix-button">
-            <template #suffix>
-              <el-button type="primary" @click="confirmPlayerName">确认</el-button>
-            </template>
-          </el-input>
+          <el-input v-model="triggerController.playerName" class="suffix-button" @blur="confirmPlayerName"></el-input>
         </el-form-item>
         <el-form-item
           v-for="(trigger, index) in triggerController.messageTriggers"
@@ -272,7 +273,16 @@ window.electronAPI.sendMessage("Hello from App.vue!");
 </template>
 
 <style scoped lang="less">
+.user-info{
+    margin-top: 5px;
+    padding: 5px;
+    border: 1px  solid #eee;
+    .user-info-item{
+      line-height: 20px;
+    }
+  }
 .main {
+  
   .left {
     // width: 50%;
     padding: 0 10px;

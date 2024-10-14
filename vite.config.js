@@ -36,7 +36,7 @@ const config = defineConfig({
                 rewrite: (path) => path.replace(/^\/dy/, '')
             },
             '/mite-broadcast':{
-                target: 'http://127.0.0.1:7002',
+                target: 'https://wensc.cn:7004',
                 changeOrigin: true,
             },
         }

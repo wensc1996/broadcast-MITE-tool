@@ -1,6 +1,6 @@
 {
   "name": "mite-broadcast-tool",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "MITE-直播互动工具",
   "main": "main/main.js",
   "scripts": {
@@ -10,13 +10,13 @@
     "build:mac": "node scripts/build.js && electron-builder --mac",
     "build:linux": "node scripts/build.js && electron-builder --linux"
   },
-  "repository": "https://github.com/deluze/electron-vue-template",
   "author": {
     "name": "wensc",
     "url": "https://github.com/wensc1996"
   },
   "icon": "main/static/icon.jpg",
   "devDependencies": {
+    "7zip-bin": "^5.2.0",
     "@tsconfig/node18": "^18.2.4",
     "@types/node": "^22.7.4",
     "@vitejs/plugin-vue": "^4.4.1",
@@ -28,7 +28,7 @@
     "chokidar": "^3.5.3",
     "crypto-js": "^4.2.0",
     "electron": "^32.1.2",
-    "electron-builder": "^25.1.6",
+    "electron-builder": "^25.0.5",
     "save": "^2.9.0",
     "typescript": "^5.2.2",
     "unplugin-auto-import": "^0.18.3",

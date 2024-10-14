@@ -63,7 +63,7 @@ export const getRoomInfoApi = function (roomNumber: string) {
     });
 };
 
-const prefix = process.env.NODE_ENV === 'development' ? '' : 'http://wensc.cn:21092'
+const prefix = process.env.NODE_ENV === 'development' ? '' : 'https://wensc.cn:7004' //   https://wensc.cn:7004
 export function login(param: any) {
   return request(
     "post",

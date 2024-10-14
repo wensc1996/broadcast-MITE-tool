@@ -2,8 +2,8 @@
     <div class="l-box">
         <div class="dy-form">
             <div v-show="!smallaer">
-                <el-button @click="test">测试</el-button>
-                <div class="dy-title">房间信息</div>
+                <!-- <el-button @click="test">测试</el-button> -->
+                <div class="dy-title">直播间信息</div>
                 <div class="dy-room-box" :class="{
                     error: rnFlag,
                 }">
@@ -20,15 +20,23 @@
                 </div>
                 <div class="dy-room-box row">
                     <div class="dy-room-tag">ws地址</div>
-                    <el-input v-model="relayWs" type="password" placeholder="请输入ws/wss协议链接" show-password
+                    <el-input v-model="relayWs" type="password" placeholder="ws://127.0.0.1:8081" show-password
                         @change="handleToSave" class="dy-room-input" />
                     <el-button type="primary" @click="relay" :loading="websocketStatus == 1"
                         :disabled="websocketStatus == 2">转发</el-button>
                 </div>
             </div>
 
-            <div class="dy-title">
-                <span>房间信息</span>
+            <div class="dy-title row jc-sb">
+                <div class="row ai-c">
+                    <span style="margin-right:5px">弹幕信息</span>
+                    <el-tooltip
+                        class="box-item"
+                        effect="dark"
+                        content="当切换玩家名称时，输入不存在的玩家名称导致消息阻塞，后续消息无法正常呈现时可通过此去除阻塞的消息"
+                        placement="top-start"
+                    ><el-button size="small" type="warning" @click="pollMessage">剔除滞留消息</el-button></el-tooltip>
+                </div>
                 <span v-if="connectCode !== 100" class="state" :class="{
                     success: connectCode === 200,
                     fail: connectCode === 400,
@@ -71,7 +79,7 @@ const broadcastInfo = localStorage.getItem('broadcastInfo')
 // 房间号
 const roomNum = ref<string | null>(broadcastInfo ? JSON.parse(broadcastInfo).roomNum : '');
 
-const relayWs = ref<string>(broadcastInfo ? JSON.parse(broadcastInfo).relayWs : 'ws://127.0.0.1:8080');
+const relayWs = ref<string>(broadcastInfo ? JSON.parse(broadcastInfo).relayWs : 'ws://127.0.0.1:8081');
 // 弹幕列表
 const chatList = inject<Mess[]>('chatList');
 // 点赞送礼榜
@@ -81,7 +89,7 @@ const smallaer = inject<Boolean>('smallaer');
 
 const triggerController = inject<TriggerController>('triggerController');
 
-const isPushMessageToGame = ref(broadcastInfo ? JSON.parse(broadcastInfo).isPushMessageToGame : false)
+const isPushMessageToGame = ref(broadcastInfo ? JSON.parse(broadcastInfo).isPushMessageToGame : true)
 
 const handleToSave = () => {
     localStorage.setItem('broadcastInfo', JSON.stringify({
@@ -236,7 +244,12 @@ function getGiftAction(type: string, keywords: string) {
         return 'comment'
     }
 }
-
+const pollMessage = () => {
+    relayMess(JSON.stringify({
+        login_token: "pollMessage",
+        account: userInfo.account,
+    }));
+}
 const test = () => {
    let message = {
         id: 1,
@@ -268,7 +281,7 @@ const test = () => {
             repeatEnd: Math.round(Math.random())
         }
    }
-       handleChat(message)
+    handleChat(message)
 }
 
 const giftMap = ref(new Map<string, Map<string, number>>());
@@ -410,8 +423,6 @@ function relayMess(msg: string) {
         margin-bottom: 8px;
 
         .state {
-            position: absolute;
-            right: 12px;
             font-size: 16px;
             font-weight: normal;
 
