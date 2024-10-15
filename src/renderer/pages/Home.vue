@@ -3,7 +3,7 @@ import { ref, reactive, provide, readonly } from "vue";
 import Left from "../components/Left.vue";
 import Right from "../components/Right.vue";
 import { Action, ElMessage,ElMessageBox , type FormInstance } from "element-plus";
-import {triggerActionOptions, triggerTypeOptions, formatDate} from '../utils/index'
+import {triggerActionOptions, triggerTypeOptions, formatDate,gameTypeOptions} from '../utils/index'
 import { logoutApi } from "../api/commonApi";
 import {useRouter} from 'vue-router'
 const router = useRouter()
@@ -30,6 +30,7 @@ const triggerController = reactive<TriggerController>(
     : {
         playerName: "",
         playerNameConfirm: "",
+        gameType: "",
         messageTriggers: [
           {
             key: 1,
@@ -194,18 +195,41 @@ window.electronAPI.sendMessage("Hello from App.vue!");
         class="demo-dynamic"
         @change="handleChangeTrigger"
       >
+        <div class="row ai-c jc-sb" style="border-bottom:1px solid #eee">
+          <el-form-item
+            label="玩家名称"
+            prop="playerName"
+            :rules="{
+              required: true,
+              trigger: 'change',
+              message: '请输入玩家名称',
+            }"
+          >
+            <el-input v-model="triggerController.playerName" class="suffix-button" @blur="confirmPlayerName"></el-input>
+          </el-form-item>
+          <el-form-item
+            label="MITE版本"
+            prop="gameType"
+            :rules="{
+              required: true,
+              trigger: 'change',
+              message: '请输入玩家名称',
+            }"
+            class="flex1"
+          >
+            <el-select 
+              placeholder="MITE版本"
+              v-model="triggerController.gameType" class="suffix-button">
+              <el-option v-for="item in gameTypeOptions" 
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              ></el-option>
+            </el-select>
+          </el-form-item>
+        </div>
         <el-form-item
-          label="玩家名称"
-          prop="playerName"
-          :rules="{
-            required: true,
-            trigger: 'change',
-            message: '请输入玩家名称',
-          }"
-        >
-          <el-input v-model="triggerController.playerName" class="suffix-button" @blur="confirmPlayerName"></el-input>
-        </el-form-item>
-        <el-form-item
+          style="margin-top: 20px;"
           v-for="(trigger, index) in triggerController.messageTriggers"
           :key="trigger.key"
           :label="'触发器' + (index + 1)"

@@ -60,6 +60,20 @@ const triggerTypeOptions = [
       disabled: false,
     },
 ];
+const gameTypeOptions = [
+    {
+        value: "MITE-Legend",
+        label: "MITE-传说",
+    },
+    {
+        value: "MITE-Extreme",
+        label: "MITE-极难",
+    },
+    {
+        value: "MITE-GA-P14",
+        label: "MITE-娱乐P14",
+    },
+];
 const formatDate = (date: Date)  => {
    const year = date.getFullYear();
    const month = ('0' + (date.getMonth() + 1)).slice(-2);
@@ -73,5 +87,6 @@ const formatDate = (date: Date)  => {
 export{
     triggerActionOptions,
     triggerTypeOptions,
-    formatDate
+    formatDate,
+    gameTypeOptions
 }

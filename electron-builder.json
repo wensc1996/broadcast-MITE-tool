@@ -8,7 +8,7 @@
         "oneClick": false,
         "perMachine": false,
         "allowToChangeInstallationDirectory": true,
-        "shortcutName": "MITE Broadcast Tool"
+        "shortcutName": "MITE直播互动工具"
     },
     "win": {
         "target": "nsis"
