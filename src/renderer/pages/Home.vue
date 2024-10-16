@@ -6,6 +6,8 @@ import { Action, ElMessage,ElMessageBox , type FormInstance } from "element-plus
 import {triggerActionOptions, triggerTypeOptions, formatDate,gameTypeOptions} from '../utils/index'
 import { logoutApi } from "../api/commonApi";
 import {useRouter} from 'vue-router'
+import { useSettingStore } from '../../renderer/store/settings'
+const settingStore = useSettingStore()
 const router = useRouter()
 const refresh = () => {
   window.electronAPI.reload();
@@ -71,7 +73,6 @@ const rankList = reactive<RankItem[]>([]);
 // 是否停止自动滚动
 const isStopScroll = ref(false);
 
-const smallaer = ref(false);
 
 const isAlwaysTop = ref(false);
 const changeAlwaysTop = () => {
@@ -143,22 +144,16 @@ const confirmPlayerName  = () => {
   handleChangeTrigger()
   ElMessage.success('修改成功')
 }
-provide("smallaer", smallaer);
-provide("chatList", chatList);
 provide("chatList", chatList);
 provide("rankList", rankList);
 provide("triggerController", triggerController);
-provide("isStopScroll", readonly(isStopScroll));
-provide("setIsStopScroll", (value: boolean) => {
-  isStopScroll.value = value;
-});
 window.electronAPI.sendMessage("Hello from App.vue!");
 </script>
 
 <template>
   <div class="row jc-sb" style="border-bottom: 1px solid #aaa; padding: 10px 20px">
     <div class="control-btn-left">
-      <template v-if="!smallaer">
+      <template v-if="!settingStore.smaller">
         <div>
           <el-button @click="refresh" type="primary">刷新</el-button>
           <el-button @click="clearLocalStroage" type="danger">清除存储数据</el-button>
@@ -171,7 +166,7 @@ window.electronAPI.sendMessage("Hello from App.vue!");
       </template>
     </div>
     <div class="control-btn-right">
-      <el-button @click="smallaer = !smallaer" type="primary">折叠</el-button>
+      <el-button @click="settingStore.smaller = !settingStore.smaller" type="primary">折叠</el-button>
       <el-button @click="changeAlwaysTop" type="primary">置于最前</el-button>
       <div class="row ai-c">
         <span class="fs-0">透明度：</span>
@@ -186,7 +181,7 @@ window.electronAPI.sendMessage("Hello from App.vue!");
     </div>
   </div>
   <div class="main row jc-sb" @mouseenter="handleIgnoreMouse($event, true)" @mouseleave="handleIgnoreMouse(false)">
-    <div class="left flex1" v-if="!smallaer">
+    <div class="left flex1" v-if="!settingStore.smaller">
       <el-form
         ref="formRef"
         style="max-width: 600px"
@@ -294,6 +289,7 @@ window.electronAPI.sendMessage("Hello from App.vue!");
       <Right></Right>
     </div>
   </div>
+
 </template>
 
 <style scoped lang="less">

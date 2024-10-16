@@ -79,9 +79,6 @@ import { inject, type Ref } from 'vue';
 
 const chatList = inject<Mess[]>('chatList');
 
-const isStopScroll = inject<Ref<boolean>>('isStopScroll');
-const setIsStopScroll = inject<(value: boolean) => void>('setIsStopScroll');
-
 /**
  * 获取信息类型
  * @param type
@@ -102,22 +99,6 @@ function getChatType(type: string): number {
   return f;
 }
 
-/**
- * 返回底部
- */
-function returnBottom() {
-  setIsStopScroll && setIsStopScroll(false);
-  const messListDom = document.getElementById('mess-list');
-  messListDom && messListDom.scrollTo({ top: messListDom.scrollHeight - messListDom.clientHeight, behavior: 'smooth' });
-}
-
-/**
- * 点击停止自动滚动
- */
-function onStopScrollOfList() {
-  if (chatList!.length <= 0) return;
-  setIsStopScroll && setIsStopScroll(true);
-}
 </script>
 
 <style lang="less" scoped>

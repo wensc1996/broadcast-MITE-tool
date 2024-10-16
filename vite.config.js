@@ -1,6 +1,6 @@
 const Path = require('path');
 const vuePlugin = require('@vitejs/plugin-vue')
-
+import path from 'node:path'
 const { defineConfig } = require('vite');
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
@@ -16,6 +16,12 @@ const config = defineConfig({
     build: {
         outDir: Path.join(__dirname, 'build', 'renderer'),
         emptyOutDir: true,
+    },
+    // 其他配置...
+    resolve: {
+        alias: {
+            '@': path.resolve(__dirname, 'src'),
+        },
     },
     plugins: [
         vuePlugin(),

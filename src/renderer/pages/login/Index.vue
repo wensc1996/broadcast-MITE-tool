@@ -7,7 +7,7 @@ import {
   type FormRules,
 } from "element-plus";
 import config from "../../../../tool-config";
-import { login, refreshLoginTokenTime } from "../../api/commonApi";
+import { login, refreshLoginTokenTime } from "@/renderer/api/commonApi";
 import { useRouter } from "vue-router";
 const router = useRouter();
 // do not use same name with ref
@@ -119,7 +119,7 @@ const checkLatest = () => {
 </template>
 <style lang="less">
 div[login] {
-  background-image: url("../../assets/images/wallpaper_minecraft_pc_bundle_1920x1080.png");
+  // background-image: url("../../assets/images/wallpaper_minecraft_pc_bundle_1920x1080.png");
   background-size: cover;
   background-repeat: no-repeat;
   .el-form-item__label {

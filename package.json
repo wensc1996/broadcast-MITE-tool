@@ -36,12 +36,14 @@
     "vite": "^4.5.0"
   },
   "dependencies": {
+    "@element-plus/icons-vue": "^2.3.1",
     "@tsconfig/node18": "^18.2.4",
     "@vue/tsconfig": "^0.5.1",
     "crypto-js": "^4.2.0",
     "element-plus": "^2.8.4",
     "http-proxy-middleware": "^3.0.2",
     "less": "^4.2.0",
+    "pinia": "^2.2.4",
     "vue": "^3.3.8",
     "vue-router": "^4.4.5",
     "websocket": "^1.0.35"

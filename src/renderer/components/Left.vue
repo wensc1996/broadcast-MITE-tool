@@ -1,7 +1,7 @@
 <template>
     <div class="l-box">
         <div class="dy-form">
-            <div v-show="!smallaer">
+            <div v-show="!settingStore.smaller">
                 <!-- <el-button @click="test">测试</el-button> -->
                 <div class="dy-title">直播间信息</div>
                 <div class="dy-room-box" :class="{
@@ -42,7 +42,7 @@
                     fail: connectCode === 400,
                 }">{{ connectCode === 200 ? "连接成功" : "连接失败" }}</span>
             </div>
-            <div class="dy-room-info" v-if="connectCode !== 100 && !smallaer">
+            <div class="dy-room-info" v-if="connectCode !== 100 && !settingStore.smaller">
                 <div class="title-box">
                     <img :src="roomAvatar" alt="头像" />
                     <span>{{ roomTitle }}</span>
@@ -73,6 +73,8 @@ import { DyClient, handleMessage } from '../utils/client';
 import { getRoomInfoApi } from '../api/commonApi';
 import { ref, inject, onMounted, type Ref } from 'vue';
 import { encrypt } from '../utils/crypto';
+import { useSettingStore } from '../../renderer/store/settings'
+const settingStore = useSettingStore()
 
 const broadcastInfo = localStorage.getItem('broadcastInfo')
 
@@ -84,8 +86,6 @@ const relayWs = ref<string>(broadcastInfo ? JSON.parse(broadcastInfo).relayWs : 
 const chatList = inject<Mess[]>('chatList');
 // 点赞送礼榜
 const rankList = inject<RankItem[]>('rankList');
-// 折叠
-const smallaer = inject<Boolean>('smallaer');
 
 const triggerController = inject<TriggerController>('triggerController');
 
@@ -104,8 +104,6 @@ const connectCode = ref<number>(100);
 const roomAvatar = ref<string>('');
 const roomTitle = ref<string | null>(null);
 
-const isStopScroll = inject<Ref<boolean>>('isStopScroll');
-const setIsStopScroll = inject<(value: boolean) => void>('setIsStopScroll');
 
 const rnFlag = ref(false);
 /**
