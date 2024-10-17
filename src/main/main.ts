@@ -1,6 +1,8 @@
 import { app, BrowserWindow, ipcMain, session } from "electron";
 import { join } from "path";
 let mainWindow: BrowserWindow;
+let size: number[] = []
+let position: number[] = []
 function createWindow() {
   let config = {
     width: 1280,
@@ -19,11 +21,11 @@ function createWindow() {
     // opacity: 0.8
     frame: false, // 无边框（可选，取决于你的需求）
   };
-  // if (process.env.NODE_ENV === "development") {
-  //   config.autoHideMenuBar = false;
-  //   config.transparent = false;
-  //   config.frame = true;
-  // }
+  if (process.env.NODE_ENV === "development") {
+    config.autoHideMenuBar = false;
+    config.transparent = false;
+    config.frame = true;
+  }
   mainWindow = new BrowserWindow(config);
   // mainWindow.setBackgroundColor('#00000020')
 
@@ -38,8 +40,6 @@ function createWindow() {
   }
 
   let isMaximized = mainWindow?.isMaximized() ?? false
-  let size: number[] = []
-  let position: number[] = []
   ipcMain.on("window-action", (event, action) => {
     if (action == "minimize") {
       mainWindow.minimize();
@@ -114,4 +114,14 @@ ipcMain.on("set-opcity", (event, opacity) => {
 });
 ipcMain.on("set-ignore-mouse-events", (event, ignore, options) => {
   mainWindow.setIgnoreMouseEvents(ignore, options);
+});
+ipcMain.on("size-store", (event) => {
+  mainWindow.setSize(size[0], size[1]);
+  mainWindow.setPosition(position[0], position[1])
+});
+
+ipcMain.on("set-size", (event, currentSize: number[]) => {
+  size = mainWindow.getSize();
+  position = mainWindow.getPosition()
+  mainWindow.setSize(currentSize[0], currentSize[1]);
 });

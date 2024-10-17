@@ -218,6 +218,7 @@ function connection(roomId: string, uniqueId: string) {
     client.accept = (message: proto.Message) => {
         if (message) {
             let m = handleMessage(message);
+            console.log(m)
             handleChat(m);
             // renewPos();
             // relayMess(m);

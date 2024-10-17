@@ -1,0 +1,138 @@
+<template>
+    <div class="r-box">
+        <div class="mess-box">
+            <div class="mess-h">
+                <div class="mess-h-tool">
+                    <span class="mess-h-tool-item mess-h-r"></span>
+                    <span class="mess-h-tool-item mess-h-y"></span>
+                    <span class="mess-h-tool-item mess-h-g"></span>
+                </div>
+                <div class="mess-h-t">弹幕消息</div>
+            </div>
+            <div class="message-box-content">
+                <div v-for="item in chatList" class="message-content-item">
+                    <span class="nickname fs-0">[{{ item.nickname }}]：</span>
+                    <span class="gift ">
+                        <span v-if="getChatType(item.type) === 0" :class="{
+                            in: item.type === 'member',
+                            text: item.type === 'chat',
+                        }">{{ item.content }}</span>
+                        <span v-if="getChatType(item.type) == 1" class=" gift-text">
+                            <span class="desc">送出了:{{ item.gift.name }}</span>
+                            <img :src="item?.gift?.url" alt="gift" class="gift-image"/>
+                            <span class="num">× {{ item?.gift?.count }}</span>
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script setup lang="ts">
+import { inject} from 'vue';
+
+const chatList = inject<Mess[]>('chatList');
+
+/**
+ * 获取信息类型
+ * @param type
+ */
+function getChatType(type: string): number {
+    let f = 0;
+    switch (type) {
+        case 'member':
+            f = 0;
+            break;
+        case 'chat':
+            f = 0;
+            break;
+        case 'gift':
+            f = 1;
+            break;
+    }
+    return f;
+}
+
+</script>
+
+<style lang="less" scoped>
+.r-box {
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    .mess-box {
+        width: 100%;
+    }
+}
+
+.mess-h {
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 100%;
+    height: 36px;
+    background-color: #fff;
+    position: relative;
+    box-shadow: 0px 1px 0px 0px #e6e6e6, 0 3px 6px 0px rgba(255, 255, 255, 0.3);
+
+    .mess-h-tool {
+        display: flex;
+        position: absolute;
+        top: 50%;
+        left: 0;
+        transform: translateY(-50%);
+        margin-left: 12px;
+
+        .mess-h-tool-item {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 1px solid #ccc;
+            margin: 0 5px;
+        }
+
+        .mess-h-r {
+            background-color: #fb625f;
+        }
+
+        .mess-h-y {
+            background-color: #ffbe40;
+        }
+
+        .mess-h-g {
+            background-color: #30cd46;
+        }
+    }
+
+    .mess-h-t {
+        color: #7a7b78;
+        font-weight: bold;
+    }
+}
+.message-box-content{
+    .message-content-item{
+        padding: 5px 0;
+        .nickname{
+            color: red;
+        }
+        .gift-text{
+            color: #ffbe40;
+            word-break: break-all;
+        }
+        .gift-image{
+            height: 24px;
+            width: 24px;
+            transform: translateY(5px);
+        }
+        .gift{
+            word-wrap: break-word;
+        }
+    }
+}
+</style>

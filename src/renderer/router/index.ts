@@ -1,6 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import Home from '../pages/Home.vue'
-import Login from '../pages/login/Index.vue'
+import Home from '../pages/Home/index.vue'
+import Login from '../pages/login/index.vue'
 const routes = [
     {
         path: '/',

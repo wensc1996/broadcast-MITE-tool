@@ -3,7 +3,7 @@ import 'element-plus/dist/index.css'
 import './assets/styles/common.less';
 import './assets/styles/base.less';
 import { createPinia } from 'pinia'
-import router from './router';
+import router from './router/index';
 import App from './App.vue'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
