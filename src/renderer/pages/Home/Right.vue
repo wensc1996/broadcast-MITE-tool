@@ -9,7 +9,7 @@
                 </div>
                 <div class="mess-h-t">弹幕消息</div>
             </div>
-            <div class="message-box-content">
+            <div class="message-box-content selectable">
                 <div v-for="item in chatList" class="message-content-item">
                     <span class="nickname fs-0">[{{ item.nickname }}]：</span>
                     <span class="gift ">

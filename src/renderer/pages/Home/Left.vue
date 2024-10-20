@@ -13,18 +13,6 @@
                     <el-button type="primary" @click="gotoConnect" :loading="connectCode == -100"
                         :disabled="connectCode == 200">连接</el-button>
                 </div>
-                <div class="dy-title row jc-sb ai-c">
-                    <div>转发信息</div>
-                    <el-switch v-model="isPushMessageToGame" @change="handleToSave" size="large" active-text="推送评论"
-                        inactive-text="关闭推送" />
-                </div>
-                <div class="dy-room-box row">
-                    <div class="dy-room-tag">ws地址</div>
-                    <el-input v-model="relayWs" type="password" placeholder="ws://127.0.0.1:8081" show-password
-                        @change="handleToSave" class="dy-room-input" />
-                    <el-button type="primary" @click="relay" :loading="websocketStatus == 1"
-                        :disabled="websocketStatus == 2">转发</el-button>
-                </div>
             </div>
 
             <div class="dy-title row jc-sb">
@@ -71,28 +59,26 @@ import { getRoomInfoApi } from '../../api/commonApi';
 import { ref, inject, onMounted, type Ref } from 'vue';
 import { encrypt } from '../../utils/crypto';
 import { useSettingStore } from '../../store/settings'
+import { useMITEInteractionStore } from '../../store/miteInteraction'
+
+
+const miteInteractionStore = useMITEInteractionStore()
 const settingStore = useSettingStore()
+
 
 const broadcastInfo = localStorage.getItem('broadcastInfo')
 
 // 房间号
 const roomNum = ref<string | null>(broadcastInfo ? JSON.parse(broadcastInfo).roomNum : '');
 
-const relayWs = ref<string>(broadcastInfo ? JSON.parse(broadcastInfo).relayWs : 'ws://127.0.0.1:8081');
 // 弹幕列表
 const chatList = inject<Mess[]>('chatList');
 // 点赞送礼榜
 const rankList = inject<RankItem[]>('rankList');
 
-const triggerController = inject<TriggerController>('triggerController');
-
-const isPushMessageToGame = ref(broadcastInfo ? JSON.parse(broadcastInfo).isPushMessageToGame : true)
-
 const handleToSave = () => {
     localStorage.setItem('broadcastInfo', JSON.stringify({
         roomNum: roomNum.value,
-        relayWs: relayWs.value,
-        isPushMessageToGame: isPushMessageToGame.value
     }))
 }
 
@@ -166,34 +152,10 @@ function gotoConnect() {
     }, 2000);
 }
 
-const websocketStatus = ref(0);
 let userInfoStr = localStorage.getItem('userInfo')
 let userInfo = userInfoStr ? JSON.parse(userInfoStr) : null
 console.log(userInfo)
 
-/**
- * 转发消息
- */
-function relay() {
-    websocketStatus.value = 1  // 连接中
-    if (!relaySocket || relaySocket.readyState === WebSocket.CLOSED) {
-        relaySocket = new WebSocket(relayWs.value);
-        relaySocket.onclose = (event) => {
-            websocketStatus.value = -1
-            console.log('WebSocket 连接已关闭');
-            relaySocket = undefined;
-        };
-        relaySocket.onerror = (event) => {
-            websocketStatus.value = -2
-            console.log('WebSocket 连接已关闭');
-            relaySocket = undefined;
-        };
-        relaySocket.onopen = () => {
-            websocketStatus.value = 2
-            console.log('WebSocket 连接已开启');
-        }
-    }
-}
 
 /**
  * 链接弹幕
@@ -225,7 +187,7 @@ function connection(roomId: string, uniqueId: string) {
 
 function getGiftAction(type: string, keywords: string) {
     // console.log(keywords)
-    let target = triggerController?.messageTriggers.find(e => e.sourceType == type && e.keywords == keywords)
+    let target = miteInteractionStore.getCurrentGameActions()?.actions.find(e => e.sourceType == type && e.keywords == keywords)
     if (target) {
         return target.action
     } else {
@@ -284,7 +246,7 @@ function handleChat(data: Mess) {
         account: userInfo.account,
     }
     let encryptMessage = {
-        playerName: triggerController?.playerNameConfirm ?? '',
+        playerName: miteInteractionStore.playerNameConfirm ?? '@a',
         type: data.type,
         nickname: data.nickname,
         content: data.content,
@@ -298,7 +260,7 @@ function handleChat(data: Mess) {
             if (chatList?.length == 20) {
                 chatList!.pop();
             }
-            if (isPushMessageToGame.value) {
+            if (miteInteractionStore.isPushMessageToGame) {
                 encryptMessage.action = getGiftAction('comment', data.content)
                 //发送信息
                 relayMess(JSON.stringify({
@@ -376,7 +338,7 @@ function handleChat(data: Mess) {
  */
 function relayMess(msg: string) {
     // console.log(msg)
-    relaySocket && relaySocket?.send(msg);
+    miteInteractionStore.pushWSSocket?.send(msg);
 }
 </script>
 

@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   windowAction: (action: string) => ipcRenderer.send('window-action', action),
   setSize: (size: number[]) => ipcRenderer.send('set-size', size),
   sizeStore: () => ipcRenderer.send('size-store'),
+  openDevTool: () => ipcRenderer.send('open-dev-tool'),
 })

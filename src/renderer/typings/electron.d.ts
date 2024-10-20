@@ -12,6 +12,7 @@ export default interface ElectronApi {
   setIgnoreMouseEvent: (ignore: boolean, options?: IgnoreMouseEventsOptions) => void;
   setSize: (size: number[]) => void;
   sizeStore: () => void;
+  openDevTool: () => void;
 }
 
 declare global {

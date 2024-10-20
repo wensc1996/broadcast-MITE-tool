@@ -21,11 +21,11 @@ function createWindow() {
     // opacity: 0.8
     frame: false, // 无边框（可选，取决于你的需求）
   };
-  if (process.env.NODE_ENV === "development") {
-    config.autoHideMenuBar = false;
-    config.transparent = false;
-    config.frame = true;
-  }
+  // if (process.env.NODE_ENV === "development") {
+  //   config.autoHideMenuBar = false;
+  //   config.transparent = false;
+  //   config.frame = true;
+  // }
   mainWindow = new BrowserWindow(config);
   // mainWindow.setBackgroundColor('#00000020')
 
@@ -119,6 +119,10 @@ ipcMain.on("size-store", (event) => {
   mainWindow.setSize(size[0], size[1]);
   mainWindow.setPosition(position[0], position[1])
 });
+ipcMain.on("open-dev-tool", (event) => {
+  mainWindow.webContents.openDevTools();
+});
+
 
 ipcMain.on("set-size", (event, currentSize: number[]) => {
   size = mainWindow.getSize();
