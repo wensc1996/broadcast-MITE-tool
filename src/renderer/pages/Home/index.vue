@@ -2,14 +2,14 @@
     <div Home>
         <div class="row jc-sb ai-c" v-if="!settingStore.smaller">
             <div class="control-btn-left">
-                <div class="user-info-item">账号：{{ userInfo.account }}</div>
+                <div class="user-info-item">账号：{{ userInfoStore.account }}</div>
             </div>
             <div class="control-btn-right">
-                <div v-if="userInfo" class="user-info">
+                <div v-if="userInfoStore" class="user-info">
                     
                     <div class="user-info-item">
-                        开始时间：{{ formatDate(new Date(userInfo.start_date)) }} 结束时间：{{
-                            formatDate(new Date(userInfo.end_date))
+                        开始时间：{{ formatDate(new Date(userInfoStore.start_date)) }} 结束时间：{{
+                            formatDate(new Date(userInfoStore.end_date))
                         }}
                     </div>
                 </div>
@@ -38,7 +38,10 @@ import {
 } from "../../utils/index";
 import { useSettingStore } from "../../../renderer/store/settings";
 const settingStore = useSettingStore();
+import { useUserInfoStore } from '../../store/userInfo'
 
+
+const userInfoStore = useUserInfoStore()
 
 const handleIgnoreMouse = (flag: boolean) => {
     if (flag) {
@@ -60,13 +63,6 @@ const handleIgnoreMouse = (flag: boolean) => {
 const chatList = reactive<Mess[]>([]);
 // 点赞送礼榜
 const rankList = reactive<RankItem[]>([]);
-
-
-
-
-let userInfoStr = localStorage.getItem("userInfo");
-let userInfo = userInfoStr ? JSON.parse(userInfoStr) : null;
-
 
 provide("chatList", chatList);
 provide("rankList", rankList);

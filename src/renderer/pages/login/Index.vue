@@ -7,6 +7,10 @@ import {
 import config from "../../../../tool-config";
 import { login, refreshLoginTokenTime } from "../../api/commonApi";
 import { useRouter } from "vue-router";
+import { useUserInfoStore } from '../../store/userInfo'
+
+
+const userInfoStore = useUserInfoStore()
 const router = useRouter();
 // do not use same name with ref
 const loginStr = localStorage.getItem("loginForm");
@@ -34,21 +38,19 @@ const rules = reactive<FormRules<RuleForm>>({
     },
   ],
 });
-let userInfoStr = localStorage.getItem("userInfo");
-let userInfo = userInfoStr ? JSON.parse(userInfoStr) : null;
+
 const onSubmit = () => {
   login({
     account: loginForm.accountNumber,
     password: loginForm.password,
-    login_token: userInfo ? userInfo.login_token : null,
+    login_token: userInfoStore.login_token ?? null,
     version: config.version
   }).then((res: any) => {
     console.log(res);
     if (res.code == 0) {
       localStorage.setItem("loginForm", JSON.stringify(loginForm));
-      res.data.password = loginForm.password;
-      userInfo = res.data;
-      localStorage.setItem("userInfo", JSON.stringify(res.data));
+      // res.data.password = loginForm.password;
+      Object.assign(userInfoStore, res.data)
       refreshAliveTime();
       router.push("/Home");
     } else {
@@ -58,7 +60,7 @@ const onSubmit = () => {
 };
 const refreshAliveTime = () => {
   let timer = setInterval(() => {
-    refreshLoginTokenTime(userInfo).then((res: any) => {
+    refreshLoginTokenTime(userInfoStore).then((res: any) => {
       if (res.code == 0) {
         console.log("刷新token时间成功");
       } else {

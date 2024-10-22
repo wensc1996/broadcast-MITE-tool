@@ -60,7 +60,10 @@ import { ref, inject, onMounted, type Ref } from 'vue';
 import { encrypt } from '../../utils/crypto';
 import { useSettingStore } from '../../store/settings'
 import { useMITEInteractionStore } from '../../store/miteInteraction'
+import { useUserInfoStore } from '../../store/userInfo'
 
+
+const userInfoStore = useUserInfoStore()
 
 const miteInteractionStore = useMITEInteractionStore()
 const settingStore = useSettingStore()
@@ -152,9 +155,7 @@ function gotoConnect() {
     }, 2000);
 }
 
-let userInfoStr = localStorage.getItem('userInfo')
-let userInfo = userInfoStr ? JSON.parse(userInfoStr) : null
-console.log(userInfo)
+
 
 
 /**
@@ -197,7 +198,7 @@ function getGiftAction(type: string, keywords: string) {
 const pollMessage = () => {
     relayMess(JSON.stringify({
         login_token: "pollMessage",
-        account: userInfo.account,
+        account: userInfoStore.account,
     }));
 }
 const test = () => {
@@ -240,10 +241,11 @@ const giftMap = ref(new Map<string, Map<string, number>>());
  * @param chat
  */
 function handleChat(data: Mess) {
+
     let type = data.type;
     let sendParams = {
-        login_token: userInfo.login_token,
-        account: userInfo.account,
+        login_token: userInfoStore.login_token,
+        account: userInfoStore.account,
     }
     let encryptMessage = {
         playerName: miteInteractionStore.playerNameConfirm ?? '@a',
@@ -265,7 +267,7 @@ function handleChat(data: Mess) {
                 //发送信息
                 relayMess(JSON.stringify({
                     ...sendParams,
-                    encryptMessage: encrypt(JSON.stringify(encryptMessage), userInfo.request_token)
+                    encryptMessage: encrypt(JSON.stringify(encryptMessage), userInfoStore.request_token)
                 }));
             }
             break;
@@ -276,7 +278,8 @@ function handleChat(data: Mess) {
             likeCount.value = data.likeCount;
             break;
         case 'gift':
-            // console.log(data)
+            console.log(data)
+            console.log(userInfoStore.login_token)
             chatList!.unshift(data);
             if (chatList?.length == 20) {
                 chatList!.pop();
@@ -316,7 +319,7 @@ function handleChat(data: Mess) {
                 //发送信息
                 relayMess(JSON.stringify({
                     ...sendParams,
-                    encryptMessage: encrypt(JSON.stringify(encryptMessage), userInfo.request_token)
+                    encryptMessage: encrypt(JSON.stringify(encryptMessage), userInfoStore.request_token)
                 }));
             }
             break;

@@ -52,6 +52,11 @@ import { useSettingStore } from './store/settings'
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRouter,useRoute } from "vue-router";
 import { logoutApi } from './api/commonApi';
+
+import { useUserInfoStore } from './store/userInfo'
+
+
+const userInfoStore = useUserInfoStore()
 const router = useRouter();
 const route = useRoute();
 console.log(route)
@@ -60,10 +65,10 @@ const settingStore = useSettingStore()
 window.electronAPI.sendMessage('启动成功');
 
 const devShow = ref(process.env.NODE_ENV === 'development' ? true : false)
-let userInfoStr = localStorage.getItem("userInfo");
-let userInfo = userInfoStr ? JSON.parse(userInfoStr) : null;
 const logout = () => {
-    return logoutApi(userInfo).then((res: any) => {
+    return logoutApi({
+        account: userInfoStore.account
+    }).then((res: any) => {
         if (res.code == 0) {
             ElMessage.success("退出成功");
             localStorage.removeItem("userInfo");
