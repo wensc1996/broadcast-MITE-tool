@@ -61,10 +61,13 @@ const handleIgnoreMouse = (flag: boolean) => {
 
 // 弹幕表
 const chatList = reactive<Mess[]>([]);
+// 弹幕表
+const giftList = reactive<Mess[]>([]);
 // 点赞送礼榜
 const rankList = reactive<RankItem[]>([]);
 
 provide("chatList", chatList);
+provide("giftList", giftList);
 provide("rankList", rankList);
 
 </script>

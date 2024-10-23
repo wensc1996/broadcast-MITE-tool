@@ -76,6 +76,9 @@ const roomNum = ref<string | null>(broadcastInfo ? JSON.parse(broadcastInfo).roo
 
 // 弹幕列表
 const chatList = inject<Mess[]>('chatList');
+
+// 弹幕列表
+const giftList = inject<Mess[]>('giftList');
 // 点赞送礼榜
 const rankList = inject<RankItem[]>('rankList');
 
@@ -280,7 +283,7 @@ function handleChat(data: Mess) {
         case 'gift':
             console.log(data)
             console.log(userInfoStore.login_token)
-            chatList!.unshift(data);
+            giftList!.unshift(data);
             if (chatList?.length == 20) {
                 chatList!.pop();
             }

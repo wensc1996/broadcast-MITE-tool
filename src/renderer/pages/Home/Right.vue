@@ -7,6 +7,32 @@
                     <span class="mess-h-tool-item mess-h-y"></span>
                     <span class="mess-h-tool-item mess-h-g"></span>
                 </div>
+                <div class="mess-h-t">礼物消息</div>
+            </div>
+            <div class="message-box-content selectable">
+                <div v-for="item in giftList" class="message-content-item">
+                    <span class="nickname fs-0">[{{ item.nickname }}]：</span>
+                    <span class="gift ">
+                        <span v-if="getChatType(item.type) === 0" :class="{
+                            in: item.type === 'member',
+                            text: item.type === 'chat',
+                        }">{{ item.content }}</span>
+                        <span v-if="getChatType(item.type) == 1" class=" gift-text">
+                            <span class="desc">送出了:{{ item.gift.name }}</span>
+                            <img :src="item?.gift?.url" alt="gift" class="gift-image"/>
+                            <span class="num">× {{ item?.gift?.count }}</span>
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+        <div class="mess-box">
+            <div class="mess-h">
+                <div class="mess-h-tool">
+                    <span class="mess-h-tool-item mess-h-r"></span>
+                    <span class="mess-h-tool-item mess-h-y"></span>
+                    <span class="mess-h-tool-item mess-h-g"></span>
+                </div>
                 <div class="mess-h-t">弹幕消息</div>
             </div>
             <div class="message-box-content selectable">
@@ -33,6 +59,8 @@
 import { inject} from 'vue';
 
 const chatList = inject<Mess[]>('chatList');
+const giftList = inject<Mess[]>('giftList');
+    
 
 /**
  * 获取信息类型
@@ -116,6 +144,8 @@ function getChatType(type: string): number {
     }
 }
 .message-box-content{
+    height: 200px;
+    overflow-y: auto;
     .message-content-item{
         padding: 5px 0;
         .nickname{

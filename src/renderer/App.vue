@@ -10,8 +10,9 @@
                 </div>
             </div>
             <div class="right no-drag row ai-c">
+                <img src="./assets/icons/dev-icon.png"  alt="" class="dev-icon" @click="openDevTool" v-if="devShow">
                 <div class="skin row ai-c" v-if="route.name=='Home'">
-                    <img src="./assets/icons/dev-icon.png"  alt="" class="dev-icon" @click="openDevTool" v-if="devShow">
+                    
                     <img src="./assets/icons/zip-icon.png" title="折叠" alt="" class="zip-icon" @click="toggleSmaller">
                     <img src="./assets/icons/lock-icon.png" title="层叠置前" v-if="settingStore.onTop" alt="置于最前" class="lock-icon"
                         @click="toggleOnTop">

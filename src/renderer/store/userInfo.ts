@@ -11,7 +11,5 @@ export const useUserInfoStore = defineStore('userInfoStore', {
         "login_token_expired_time": null,
         "request_token": ""
     }),
-    persist: {
-        pick: ['login_token']
-    },
+    persist: true,
 })
