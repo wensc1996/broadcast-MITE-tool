@@ -3,6 +3,18 @@ import { join } from "path";
 let mainWindow: BrowserWindow;
 let size: number[] = []
 let position: number[] = []
+
+function disableMouseNavigation(): void {
+  const disableNavigationScript = `
+    document.addEventListener('mouseup', (event) => {
+      if (event.button === 3 || event.button === 4) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    });
+  `;
+ mainWindow.webContents.executeJavaScript(disableNavigationScript);
+}
 function createWindow() {
   let config = {
     width: 1280,
@@ -58,6 +70,10 @@ function createWindow() {
     } else if (action == "close") {
       mainWindow.close();
     }
+  });
+
+  mainWindow.webContents.on('dom-ready', () => {
+    disableMouseNavigation();
   });
 }
 

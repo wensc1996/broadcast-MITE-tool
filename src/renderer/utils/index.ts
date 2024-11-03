@@ -30,12 +30,28 @@ const modActions = [
         label: "生成地狱苦力怕",
     },
     {
-        value: "spawn:540",
-        label: "生成相位蜘蛛",
+        value: "spawn:523",
+        label: "生成亡灵",
     },
     {
-        value: "spawn:524",
-        label: "生成亡灵",
+        value: "spawn:531",
+        label: "生成古尸",
+    },
+    {
+        value: "spawn:532",
+        label: "生成古尸守卫",
+    },
+    {
+        value: "spawn:538",
+        label: "生成骷髅领主",
+    },
+    {
+        value: "spawn:539",
+        label: "生成远古骷髅领主",
+    },
+    {
+        value: "spawn:540",
+        label: "生成相位蜘蛛",
     },
     {
         value: "addXp",
@@ -52,7 +68,11 @@ const modActions = [
     {
         value: "addRandomNegativePotion",
         label: "随机负面BUFF",
-    }
+    },
+    {
+        value: "killNeighbouringMob",
+        label: "清除附近怪物",
+    },
 ]
 const triggerTypeOptions = [
     {

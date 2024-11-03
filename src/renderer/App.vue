@@ -6,7 +6,7 @@
                 <div class="op-btns row ai-c no-drag" v-if="!settingStore.smaller && route.name=='Home'">
                     <img src="./assets/icons/refresh-icon.png" title="刷新" alt="" class="zip-icon" @click="refresh">
                     <img src="./assets/icons/delete-icon.png" title="清除缓存数据" alt="清除缓存数据" class="zip-icon" @click="clearLocalStroage" style="margin: 0 10px;">
-                    <img src="./assets/icons/logout-icon.png" title="退出登录" alt="退出登录" class="zip-icon" @click="logout">
+                    <img src="./assets/icons/logout-icon.png" title="退出登录" alt="退出登录" class="zip-icon" @click="close">
                 </div>
             </div>
             <div class="right no-drag row ai-c">
@@ -73,10 +73,13 @@ const logout = () => {
         if (res.code == 0) {
             ElMessage.success("退出成功");
             localStorage.removeItem("userInfo");
-            router.push("/Login");
+            window.electronAPI.windowAction('close')
         } else {
             ElMessage.error("退出失败");
+            window.electronAPI.windowAction('close')
         }
+    }).catch(() => {
+        window.electronAPI.windowAction('close')
     });
 };
 const clearLocalStroage = () => {

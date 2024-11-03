@@ -228,14 +228,45 @@ const test = () => {
         totalUserCount: 1,
         rank: [],
         gift: {
-            count: 1,
+            count: 20,
             name: '小心心',
             url: '',
             desc: '',
-            repeatEnd: Math.round(Math.random())
+            repeatEnd: 0
         }
     }
     handleChat(message)
+    let message1 = {
+        id: 1,
+        type: 'gift',
+        content: '测试',
+        nickname: '测试',
+        /**
+         * 在线观众
+         */
+        memberCount: 1,
+        /**
+         * 点赞数
+         */
+        likeCount: 1,
+        /**
+         * 主播粉丝数
+         */
+        followCount: 1,
+        /**
+         * 累计观看人数
+         */
+        totalUserCount: 1,
+        rank: [],
+        gift: {
+            count: 20,
+            name: '小心心',
+            url: '',
+            desc: '',
+            repeatEnd: 1
+        }
+    }
+    handleChat(message1)
 }
 
 const giftMap = ref(new Map<string, Map<string, number>>());
@@ -244,7 +275,6 @@ const giftMap = ref(new Map<string, Map<string, number>>());
  * @param chat
  */
 function handleChat(data: Mess) {
-
     let type = data.type;
     let sendParams = {
         login_token: userInfoStore.login_token,
@@ -281,8 +311,6 @@ function handleChat(data: Mess) {
             likeCount.value = data.likeCount;
             break;
         case 'gift':
-            console.log(data)
-            console.log(userInfoStore.login_token)
             giftList!.unshift(data);
             if (chatList?.length == 20) {
                 chatList!.pop();
