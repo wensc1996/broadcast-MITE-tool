@@ -1,26 +1,52 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import Home from '../pages/Home/index.vue'
-import Login from '../pages/login/index.vue'
+import Login from '../pages/Login/index.vue'
+import ChatList from '../pages/ChatList/index.vue'
+import MainLayout from '../pages/Layout/MainLayout.vue'
+import ChildLayout from '../pages/Layout/ChildLayout.vue'
 const routes = [
     {
         path: '/',
-        redirect: '/Login'
+        redirect: '/Main/Login'
     },
     {
-        path: '/Home',
-        name: 'Home',
+        path: '/Main',
+        name: 'Main',
         meta: {
             isInWhite: true
         },
-        component: Home,
+        component: MainLayout,
+        children: [{
+            path: 'Home',
+            name: 'Home',
+            meta: {
+                isInWhite: true
+            },
+            component: Home,
+        }, {
+            path: 'Login',
+            name: 'Login',
+            meta: {
+                isInWhite: true
+            },
+            component: Login,
+        }]
     },
     {
-        path: '/Login',
-        name: 'Login',
+        path: '/Child',
+        name: 'Child',
         meta: {
             isInWhite: true
         },
-        component: Login,
+        component: ChildLayout,
+        children: [{
+            path: 'ChatList',
+            name: 'ChatList',
+            meta: {
+                isInWhite: true
+            },
+            component: ChatList,
+        }]
     },
 ]
 

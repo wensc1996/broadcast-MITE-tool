@@ -2,6 +2,7 @@
     <div class="l-box">
         <div class="dy-form">
             <div v-show="!settingStore.smaller">
+                <el-button @click="testOpen">打开 </el-button>
                 <!-- <el-button @click="test">测试</el-button> -->
                 <div class="dy-title">直播间信息</div>
                 <div class="dy-room-box" :class="{
@@ -203,6 +204,9 @@ const pollMessage = () => {
         login_token: "pollMessage",
         account: userInfoStore.account,
     }));
+}
+const testOpen = () =>  {
+    window.open('https://wensc.cn')
 }
 const test = () => {
     let message = {

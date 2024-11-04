@@ -52,7 +52,7 @@ const onSubmit = () => {
       // res.data.password = loginForm.password;
       Object.assign(userInfoStore, res.data)
       refreshAliveTime();
-      router.push("/Home");
+      router.push("/Main/Home");
     } else {
       res.msg && ElMessage.error(res.msg);
     }

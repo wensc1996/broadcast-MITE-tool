@@ -3,6 +3,11 @@ import { join } from "path";
 let mainWindow: BrowserWindow;
 let size: number[] = []
 let position: number[] = []
+interface ChildWindowCacheItem{
+  path: string,
+  windowInstance: BrowserWindow
+}
+let childWindowCache: ChildWindowCacheItem[] = []
 
 function disableMouseNavigation(): void {
   const disableNavigationScript = `
@@ -15,6 +20,67 @@ function disableMouseNavigation(): void {
   `;
  mainWindow.webContents.executeJavaScript(disableNavigationScript);
 }
+
+function createChildWindow(path: string){
+  let config = {
+    width: 1280,
+    height: 640,
+    useContentSize: true,
+    autoHideMenuBar: true,
+    icon: __dirname + "./static/icon.jpg", // 图标路径
+    webPreferences: {
+      preload: join(__dirname, "preload.js"),
+      nodeIntegration: true,
+      contextIsolation: true,
+      webSecurity: false,
+    },
+    transparent: true,
+    frame: false, // 无边框（可选，取决于你的需求）
+  };
+  let childWindow = new BrowserWindow(config);
+  if (process.env.NODE_ENV === "development") {
+    const rendererPort = process.argv[2];
+    childWindow.loadURL(`http://localhost:${rendererPort}/index.html/#/${path}`);
+  } else {
+    childWindow.loadFile(join(app.getAppPath(), "renderer", `index.html/#/${path}`));
+  }
+  if (process.env.NODE_ENV !== "development") {
+    childWindow.removeMenu();
+  }
+
+  ipcMain.on("window-action", (event, action, path) => {
+    // if (action == "minimize") {
+    //   childWindow.minimize();
+    // } else if (action == "maximize") {
+    //   if (childWindow.isMaximized()) {
+    //     isMaximized = false;
+    //     // mainWindow.restore();
+    //     childWindow.setSize(size[0],size[1]);
+    //     childWindow.setPosition(position[0], position[1])
+    //   } else {
+    //     isMaximized = true;
+    //     size = childWindow.getSize();
+    //     position = childWindow.getPosition()
+    //     childWindow.maximize();
+    //   }
+    // } else 
+    if (action == "close") {
+      let targetWindowIndex = childWindowCache.findIndex(e  => e.path.match(path));
+      if(targetWindowIndex != -1){
+        childWindowCache[targetWindowIndex].windowInstance.close();
+        childWindowCache.splice(targetWindowIndex, 1);
+      }
+    }
+  });
+  childWindow.webContents.on('dom-ready', () => {
+    disableMouseNavigation();
+  });
+  childWindowCache.push({
+    path,
+    windowInstance: childWindow,
+  })
+}
+
 function createWindow() {
   let config = {
     width: 1280,
@@ -43,16 +109,16 @@ function createWindow() {
 
   if (process.env.NODE_ENV === "development") {
     const rendererPort = process.argv[2];
-    mainWindow.loadURL(`http://localhost:${rendererPort}`);
+    mainWindow.loadURL(`http://localhost:${rendererPort}/index.html`);
   } else {
-    mainWindow.loadFile(join(app.getAppPath(), "renderer", "index.html"));
+    mainWindow.loadFile(join(app.getAppPath(), "renderer", `index.html`));
   }
   if (process.env.NODE_ENV !== "development") {
     mainWindow.removeMenu();
   }
 
   let isMaximized = mainWindow?.isMaximized() ?? false
-  ipcMain.on("window-action", (event, action) => {
+  ipcMain.on("window-action", (event, action, path) => {
     if (action == "minimize") {
       mainWindow.minimize();
     } else if (action == "maximize") {
@@ -79,6 +145,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   createWindow();
+  createChildWindow("ChatList")
 
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
