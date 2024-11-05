@@ -1,6 +1,6 @@
 <template>
     <div Home>
-        <div class="row jc-sb ai-c" v-if="!settingStore.smaller">
+        <div class="row jc-sb ai-c">
             <div class="control-btn-left">
                 <div class="user-info-item">账号：{{ userInfoStore.account }}</div>
             </div>
@@ -15,10 +15,10 @@
                 </div>
             </div>
         </div>
-        <el-divider v-if="!settingStore.smaller"/>
+        <el-divider/>
         <div class="main row jc-sb" @mouseenter="handleIgnoreMouse($event, true)"
             @mouseleave="handleIgnoreMouse(false)">
-            <div class="left flex1" v-if="!settingStore.smaller">
+            <div class="left flex1">
                 <MITEInteraction></MITEInteraction>
             </div>
             <div class="right flex1">
@@ -36,10 +36,11 @@ import MITEInteraction from './MITEInteraction.vue'
 import {
     formatDate
 } from "../../utils/index";
-import { useSettingStore } from "../../../renderer/store/settings";
-const settingStore = useSettingStore();
+import { useSettingsHikeStore } from "../../../renderer/store/settingsHike";
+import { useRoute } from "vue-router";
+const route = useRoute()
+const settingStore = useSettingsHikeStore().getCurrentPathSetting(route);
 import { useUserInfoStore } from '../../store/userInfo'
-
 
 const userInfoStore = useUserInfoStore()
 
@@ -54,10 +55,6 @@ const handleIgnoreMouse = (flag: boolean) => {
         window.electronAPI.setIgnoreMouseEvent(false);
     }
 };
-
-
-
-
 
 // 弹幕表
 const chatList = reactive<Mess[]>([]);

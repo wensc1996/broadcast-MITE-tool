@@ -13,15 +13,15 @@
             <div class="right no-drag row ai-c">
                 <img src="../assets/icons/dev-icon.png" alt="" class="dev-icon" @click="openDevTool" v-if="devShow" />
                 <div class="skin row ai-c"  v-if="windowActions?.includes('child')">
-                    <img src="../assets/icons/zip-icon.png" title="折叠" alt="" class="zip-icon" @click="toggleSmaller" />
-                    <img src="../assets/icons/lock-icon.png" title="层叠置前" v-if="settingStore.onTop" alt="置于最前"
+                    <!-- <img src="../assets/icons/zip-icon.png" title="折叠" alt="" class="zip-icon" @click="toggleSmaller" /> -->
+                    <img src="../assets/icons/lock-icon.png" title="层叠置前" v-if="currentSettings.onTop" alt="置于最前"
                         class="lock-icon" @click="toggleOnTop" />
                     <img src="../assets/icons/unlock-icon.png" title="正常层叠" v-else alt="" class="lock-icon"
                         @click="toggleOnTop" />
                     <el-tooltip effect="dark" placement="bottom" :visible="visibleBackgroundSetting">
                         <template #content>
-                            <div class="opcity-bar">
-                                <el-color-picker v-model="settingStore.backgroundColor" show-alpha />
+                            <div class="opcity-bar" >
+                                <el-color-picker v-model="currentSettings.backgroundColor" show-alpha />
                             </div>
                         </template>
                         <img src="../assets/icons//skin-icon.png" title="背景" alt="" srcset="" class="skin-icon"
@@ -33,7 +33,7 @@
                         <Minus />
                     </el-icon>
                     <el-icon color="#fff" @click="maximize" class="window-action-item" title="最大化"
-                        v-if="!settingStore.smaller && windowActions?.includes('max')">
+                        v-if="!currentSettings.smaller && windowActions?.includes('max')">
                         <FullScreen />
                     </el-icon>
                     <el-icon color="#fff" @click="close" v-if="windowActions?.includes('close')" class="window-action-item" title="退出">
@@ -45,24 +45,25 @@
     </div>
 </template>
 <script lang="ts" setup>
-import { inject, ref } from "vue";
-import { useSettingStore } from "../store/settings";
+import { inject, ref, defineProps } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useRouter, useRoute } from "vue-router";
 import { logoutApi } from "../api/commonApi";
 
 import { useUserInfoStore } from "../store/userInfo";
+import { useSettingsHikeStore } from "../store/settingsHike";
+const settingsHikeStore  = useSettingsHikeStore()
+
 
 const userInfoStore = useUserInfoStore();
 const router = useRouter();
 const route = useRoute();
 console.log(route);
-const settingStore = useSettingStore();
-
-// const props = defineProps<{
-//     windowActions: string[]
-// }>()
-const windowActions = inject<string[]>('windowActions');
+const props = defineProps<{
+    windowActions:  string[]
+}>();
+console.log(props)
+const currentSettings = settingsHikeStore.getCurrentPathSetting(route)
 
 const devShow = ref(process.env.NODE_ENV === "development" ? true : false);
 const logout = () => {
@@ -73,14 +74,14 @@ const logout = () => {
             if (res.code == 0) {
                 ElMessage.success("退出成功");
                 localStorage.removeItem("userInfo");
-                window.electronAPI.windowAction("close");
+                window.electronAPI.windowAction("close", route.name as string);
             } else {
                 ElMessage.error("退出失败");
-                window.electronAPI.windowAction("close");
+                window.electronAPI.windowAction("close", route.name as string);
             }
         })
         .catch(() => {
-            window.electronAPI.windowAction("close");
+            window.electronAPI.windowAction("close", route.name as string);
         });
 };
 const clearLocalStroage = () => {
@@ -109,44 +110,43 @@ const toggleVisiable = () => {
 };
 
 const minimize = () => {
-    window.electronAPI.windowAction("minimize");
+    window.electronAPI.windowAction("minimize", route.name as string);
 };
 const maximize = () => {
-    window.electronAPI.windowAction("maximize");
+    window.electronAPI.windowAction("maximize", route.name as string);
 };
 const close = () => {
     ElMessageBox.confirm("确定退出吗？", "提示", {
         confirmButtonText: "确认",
         cancelButtonText: "取消",
         type: "warning",
+    }).then(() => {
+        logout()
+            .then((res) => {
+                window.electronAPI.windowAction("close", route.name as string);
+            })
+            .catch(() => {
+                window.electronAPI.windowAction("close", route.name as string);
+            });
     })
-        .then(() => {
-            logout()
-                .then((res) => {
-                    window.electronAPI.windowAction("close");
-                })
-                .catch(() => {
-                    window.electronAPI.windowAction("close");
-                });
-        })
-        .catch(() => { });
+    .catch(() => { });
 };
 
 const toggleOnTop = () => {
-    settingStore.onTop = !settingStore.onTop;
-    window.electronAPI.alwaysTop(settingStore.onTop);
+    currentSettings.onTop = !currentSettings.onTop;
+    window.electronAPI.alwaysTop(currentSettings.onTop, route.name as string);
 };
 const openDevTool = () => {
     window.electronAPI.openDevTool();
 };
-const toggleSmaller = () => {
-    settingStore.smaller = !settingStore.smaller;
-    if (settingStore.smaller) {
-        window.electronAPI.setSize([400, 600]);
-    } else {
-        window.electronAPI.sizeStore();
-    }
-};
+// const toggleSmaller = () => {
+//     settingStore.smaller = !settingStore.smaller;
+//     if (settingStore.smaller) {
+//         window.electronAPI.setSize([400, 600]);
+//     } else {
+//         window.electronAPI.sizeStore();
+//     }
+// };
 </script>
 <style lang="less">
 div[Title] {

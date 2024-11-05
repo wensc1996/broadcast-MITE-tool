@@ -1,18 +1,17 @@
 <template>
     <div class="l-box">
         <div class="dy-form">
-            <div v-show="!settingStore.smaller">
+            <div>
                 <el-button @click="testOpen">打开 </el-button>
                 <!-- <el-button @click="test">测试</el-button> -->
                 <div class="dy-title">直播间信息</div>
                 <div class="dy-room-box" :class="{
-                    error: rnFlag,
+                    error: broadcastRoomMessage.rnFlag,
                 }">
                     <div class="dy-room-tag">房间号</div>
-                    <input v-model="roomNum" type="text" class="dy-room-input" placeholder="请输入12位房间号"
-                        @change="handleToSave" />
-                    <el-button type="primary" @click="gotoConnect" :loading="connectCode == -100"
-                        :disabled="connectCode == 200">连接</el-button>
+                    <input v-model="broadcastRoomMessage.roomNum" type="text" class="dy-room-input" placeholder="请输入12位房间号"/>
+                    <el-button type="primary" @click="gotoConnect" :loading="broadcastRoomMessage.connectCode == -100"
+                        :disabled="broadcastRoomMessage.connectCode == 200">连接</el-button>
                 </div>
             </div>
 
@@ -23,31 +22,31 @@
                         content="当切换玩家名称时，输入不存在的玩家名称导致消息阻塞，后续消息无法正常呈现时可通过此去除阻塞的消息" placement="top-start"><el-button
                             size="small" type="warning" @click="pollMessage">剔除滞留消息</el-button></el-tooltip>
                 </div>
-                <span v-if="connectCode !== 100" class="state" :class="{
-                    success: connectCode === 200,
-                    fail: connectCode === 400,
-                }">{{ connectCode === 200 ? "连接成功" : "连接失败" }}</span>
+                <span v-if="broadcastRoomMessage.connectCode !== 100" class="state" :class="{
+                    success: broadcastRoomMessage.connectCode === 200,
+                    fail: broadcastRoomMessage.connectCode === 400,
+                }">{{ broadcastRoomMessage.connectCode === 200 ? "连接成功" : "连接失败" }}</span>
             </div>
-            <div class="dy-room-info" v-if="connectCode !== 100 && !settingStore.smaller">
+            <div class="dy-room-info" v-if="broadcastRoomMessage.connectCode !== 100">
                 <div class="title-box">
-                    <img :src="roomAvatar" alt="头像" />
-                    <span>{{ roomTitle }}</span>
+                    <img :src="broadcastRoomMessage.roomAvatar" alt="头像" />
+                    <span>{{ broadcastRoomMessage.roomTitle }}</span>
                 </div>
                 <div class="info-item">
                     <span class="tit">主播粉丝数：</span>
-                    <span class="text">{{ followCount }}</span>
+                    <span class="text">{{ broadcastRoomMessage.followCount }}</span>
                 </div>
                 <div class="info-item">
                     <span class="tit">累计观看人数：</span>
-                    <span class="text">{{ totalUserCount }}</span>
+                    <span class="text">{{ broadcastRoomMessage.totalUserCount }}</span>
                 </div>
                 <div class="info-item">
                     <span class="tit">在线观众数：</span>
-                    <span class="text">{{ memberCount }}</span>
+                    <span class="text">{{ broadcastRoomMessage.memberCount }}</span>
                 </div>
                 <div class="info-item">
                     <span class="tit">点赞数：</span>
-                    <span class="text">{{ likeCount }}</span>
+                    <span class="text">{{ broadcastRoomMessage.likeCount }}</span>
                 </div>
             </div>
         </div>
@@ -56,98 +55,118 @@
 
 <script setup lang="ts">
 import { DyClient, handleMessage } from '../../utils/client';
-import { getRoomInfoApi } from '../../api/commonApi';
-import { ref, inject, onMounted, type Ref } from 'vue';
+import { getGiftListApi, getRoomInfoApi } from '../../api/commonApi';
+import { ref, inject, onMounted, type Ref, watch } from 'vue';
 import { encrypt } from '../../utils/crypto';
-import { useSettingStore } from '../../store/settings'
 import { useMITEInteractionStore } from '../../store/miteInteraction'
+import {  useBroadcastRoomMessage } from '../../store/broadcastRoomMessage'
 import { useUserInfoStore } from '../../store/userInfo'
+import { useRoute } from 'vue-router';
 
-
+const route = useRoute()
 const userInfoStore = useUserInfoStore()
 
 const miteInteractionStore = useMITEInteractionStore()
-const settingStore = useSettingStore()
+
+const broadcastRoomMessage = useBroadcastRoomMessage()
+const channel = new BroadcastChannel('windowSync');
+
+broadcastRoomMessage.$subscribe((mutation, state) => {
+    // import { MutationType } from 'pinia'
+    mutation.type // 'direct' | 'patch object' | 'patch function'
+    // 和 cartStore.$id 一样
+    mutation.storeId // 'cart'
+    // 只有 mutation.type === 'patch object'的情况下才可用
+    mutation.payload // 传递给 cartStore.$patch() 的补丁对象。
+
+    // 每当状态发生变化时，将整个 state 持久化到本地存储。
+    channel.postMessage({
+        type: 'update-room-message',
+        data: { state: JSON.stringify(state) }
+    });
+})
+// watch(
+//     broadcastRoomMessage.$state,
+//   (state) => {
+//     channel.postMessage({
+//         type: 'update-room-message',
+//         data: { state: JSON.stringify(state) }
+//     });
+//   },
+//   { deep: true }
+// )
+// const broadcastInfo = localStorage.getItem('broadcastInfo')
+
+// // 房间号
+// const roomNum = ref<string | null>(broadcastInfo ? JSON.parse(broadcastInfo).roomNum : '');
+
+// // 弹幕列表
+// const chatList = inject<Mess[]>('chatList');
+
+// // 弹幕列表
+// const giftList = inject<Mess[]>('giftList');
+// // 点赞送礼榜
+// const rankList = inject<RankItem[]>('rankList');
+
+// const handleToSave = () => {
+//     localStorage.setItem('broadcastInfo', JSON.stringify({
+//         roomNum: roomNum.value,
+//     }))
+// }
+
+// // 连接状态
+// const connectCode = ref<number>(100);
+// const roomAvatar = ref<string>('');
+// const roomTitle = ref<string | null>(null);
 
 
-const broadcastInfo = localStorage.getItem('broadcastInfo')
+// const rnFlag = ref(false);
+// /**
+//  * 在线观众
+//  */
+// const memberCount = ref(0);
+// /**
+//  * 点赞数
+//  */
+// const likeCount = ref(0);
+// /**
+//  * 主播粉丝数
+//  */
+// const followCount = ref(0);
+// /**
+//  * 累计观看人数
+//  */
+// const totalUserCount = ref(0);
 
-// 房间号
-const roomNum = ref<string | null>(broadcastInfo ? JSON.parse(broadcastInfo).roomNum : '');
-
-// 弹幕列表
-const chatList = inject<Mess[]>('chatList');
-
-// 弹幕列表
-const giftList = inject<Mess[]>('giftList');
-// 点赞送礼榜
-const rankList = inject<RankItem[]>('rankList');
-
-const handleToSave = () => {
-    localStorage.setItem('broadcastInfo', JSON.stringify({
-        roomNum: roomNum.value,
-    }))
-}
-
-// 连接状态
-const connectCode = ref<number>(100);
-const roomAvatar = ref<string>('');
-const roomTitle = ref<string | null>(null);
-
-
-const rnFlag = ref(false);
-/**
- * 在线观众
- */
-const memberCount = ref(0);
-/**
- * 点赞数
- */
-const likeCount = ref(0);
-/**
- * 主播粉丝数
- */
-const followCount = ref(0);
-/**
- * 累计观看人数
- */
-const totalUserCount = ref(0);
-
-// 传送的socket
-let relaySocket: any;
-// 消息列表DOM
-let messListDom: HTMLElement | null;
-
-onMounted(() => {
-    messListDom = document.getElementById('mess-list');
-});
+// // 传送的socket
+// let relaySocket: any;
 
 /**
  * 连接直播间
  */
 function gotoConnect() {
-    connectCode.value = -100;
-    if (!roomNum.value) {
-        rnFlag.value = true;
+    broadcastRoomMessage.connectCode = -100;
+    if (!broadcastRoomMessage.roomNum) {
+        broadcastRoomMessage.rnFlag = true;
         return;
     }
-    if (!/\d{8,12}/.test(roomNum.value)) {
-        rnFlag.value = true;
+    if (!/\d{8,12}/.test(broadcastRoomMessage.roomNum)) {
+        broadcastRoomMessage.rnFlag = true;
         return;
     }
-    rnFlag.value = false;
-    let n = window.open(`https://live.douyin.com/${roomNum.value}`, '_blank');
+    broadcastRoomMessage.rnFlag = false;
+    let n = window.open(`https://live.douyin.com/${broadcastRoomMessage.roomNum}`, '_blank');
     setTimeout(() => {
         n?.close();
-        roomNum.value &&
-            getRoomInfoApi(roomNum.value)
+        broadcastRoomMessage.roomNum &&
+            getRoomInfoApi(broadcastRoomMessage.roomNum)
                 .then((res: any) => {
                     // console.log(res);
-                    roomAvatar.value = res.avatar;
-                    roomTitle.value = res.roomTitle;
+                    broadcastRoomMessage.roomAvatar = res.avatar;
+                    broadcastRoomMessage.roomTitle = res.roomTitle;
                     if (!res.roomId || !res.uniqueId) {
                         // 房间ID和uniqueID获取失败
-                        connectCode.value = 400;
+                        broadcastRoomMessage.connectCode = 400;
                         gotoConnect()
                     } else {
                         connection(res.roomId, res.uniqueId);
@@ -158,9 +177,6 @@ function gotoConnect() {
                 });
     }, 2000);
 }
-
-
-
 
 /**
  * 链接弹幕
@@ -182,9 +198,9 @@ function connection(roomId: string, uniqueId: string) {
     };
     client.onOff = (flag: boolean) => {
         if (flag) {
-            connectCode.value = 200;
+            broadcastRoomMessage.connectCode = 200;
         } else {
-            connectCode.value = 400;
+            broadcastRoomMessage.connectCode = 400;
             gotoConnect()
         }
     };
@@ -272,7 +288,6 @@ const test = () => {
     }
     handleChat(message1)
 }
-
 const giftMap = ref(new Map<string, Map<string, number>>());
 /**
  * 处理信息
@@ -293,11 +308,12 @@ function handleChat(data: Mess) {
         plaftform: '抖音',
         count: 0
     }
+    console.log(data)
     switch (type) {
         case 'chat':
-            chatList!.unshift(data);
-            if (chatList?.length == 20) {
-                chatList!.pop();
+            broadcastRoomMessage.chatList!.unshift(data);
+            if (broadcastRoomMessage.chatList?.length == 20) {
+                broadcastRoomMessage.chatList!.pop();
             }
             if (miteInteractionStore.isPushMessageToGame) {
                 encryptMessage.action = getGiftAction('comment', data.content)
@@ -309,16 +325,13 @@ function handleChat(data: Mess) {
             }
             break;
         case 'member':
-            memberCount.value = data.memberCount;
+            broadcastRoomMessage.memberCount = data.memberCount;
             break;
         case 'like':
-            likeCount.value = data.likeCount;
+            broadcastRoomMessage.likeCount = data.likeCount;
             break;
         case 'gift':
-            giftList!.unshift(data);
-            if (chatList?.length == 20) {
-                chatList!.pop();
-            }
+            broadcastRoomMessage.giftList!.unshift(data);
             let beforeUser = giftMap.value.get(data.nickname)
             if (beforeUser) {
                 let beforeCount = beforeUser.get(data.gift.name);
@@ -359,13 +372,13 @@ function handleChat(data: Mess) {
             }
             break;
         case 'social':
-            followCount.value = data.followCount;
+            broadcastRoomMessage.followCount = data.followCount;
             break;
         case 'room':
-            memberCount.value = data.memberCount;
-            totalUserCount.value = data.totalUserCount;
-            rankList!.length = 0;
-            rankList!.push(...data.rank);
+            broadcastRoomMessage.memberCount = data.memberCount;
+            broadcastRoomMessage.totalUserCount = data.totalUserCount;
+            broadcastRoomMessage.rankList!.length = 0;
+            broadcastRoomMessage.rankList!.push(...data.rank);
             break;
     }
 }

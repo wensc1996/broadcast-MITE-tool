@@ -16,14 +16,16 @@ const routes = [
             isInWhite: true
         },
         component: MainLayout,
-        children: [{
+        children: [
+            {
             path: 'Home',
             name: 'Home',
             meta: {
                 isInWhite: true
             },
             component: Home,
-        }, {
+        }, 
+        {
             path: 'Login',
             name: 'Login',
             meta: {

@@ -13,21 +13,23 @@
 <script setup lang="ts">
 import { provide, ref, watch, watchEffect } from 'vue';
 import Title from '../../components/Title.vue'
-import { useSettingStore } from '../../store/settings'
+import { useSettingsHikeStore } from '../../store/settingsHike'
 import { useRoute } from 'vue-router';
 const route = useRoute()
-const settingStore = useSettingStore()
+const settingsHikeStore  = useSettingsHikeStore()
+const currentSettings = settingsHikeStore.getCurrentPathSetting(route)
 const positiveChangeBackground = () => {
-    return settingStore.backgroundColor
+    return currentSettings.backgroundColor
 }
-const windowActions= ref<string[]>([]);
-provide('windowActions', windowActions);
+const windowActions= ref<string[]>(['min', 'max', 'close', 'child']);
 watch(route, (route)  => {
     if(route.name == 'Login') {
         windowActions.value = ['min', 'max', 'close']
     } else {
         windowActions.value = ['main','min', 'max', 'close']
     }
+}, {
+    immediate: true
 })
 
 </script>

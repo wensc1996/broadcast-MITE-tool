@@ -1,20 +1,28 @@
 <template>
     <div Child>
-        <Title></Title>
-        <div class="flex1 content overflow-y" :style="{
-            background: positiveChangeBackground()
-        }">
-            <router-view />
+        <div class="view col overflow-y-h unselectable">
+            <Title :windowActions="windowActions"></Title>
+            <div class="flex1 content overflow-y" :style="{
+                background: positiveChangeBackground()
+            }">
+                <router-view />
+            </div>
         </div>
     </div>
 </template>
 <script setup lang="ts">
+import { ref, watch } from 'vue';
 import Title from '../../components/Title.vue'
 import { useSettingStore } from '../../store/settings'
-const settingStore = useSettingStore()
+import { useRoute } from 'vue-router';
+import { useSettingsHikeStore } from '../../store/settingsHike';
+const route = useRoute()
+const settingsHikeStore  = useSettingsHikeStore()
+const currentSettings = settingsHikeStore.getCurrentPathSetting(route)
 const positiveChangeBackground = () => {
-    return settingStore.backgroundColor
+    return currentSettings.backgroundColor
 }
+const windowActions= ref<string[]>(['child', 'skin','close']);
 </script>
 <style lang="less">
 div[Child]{

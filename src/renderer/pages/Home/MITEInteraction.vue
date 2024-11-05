@@ -1,7 +1,6 @@
 <template>
     <div MITEInteraction>
-        <el-form ref="formRef" :model="miteInteractionStore" label-width="auto"
-            class="demo-dynamic" >
+        <el-form ref="formRef" :model="miteInteractionStore" label-width="auto" class="demo-dynamic">
             <div class="row jc-sb">
                 <el-form-item label="游戏推送地址" prop="replayWs" :rules="{
                     required: true,
@@ -51,7 +50,17 @@
                         <el-option v-for="item in triggerTypeOptions" :disabled="item.disabled"
                             :key="item.value" :label="item.label" :value="item.value" />
                     </el-select>
-                    <el-input v-model="trigger.keywords" placeholder="关键字" style="min-width: 100px" />
+                    <!-- <el-input v-model="trigger.keywords" placeholder="关键字" style="min-width: 100px" /> -->
+                    <el-select-v2 v-model="trigger.keywords" placeholder="关键字" size="default" filterable :options="giftOptions" :props="{
+                        label: 'name',
+                        value: 'name'
+                    }">
+                        <template #default="{item}">
+                            <div class="col">
+                                <div>{{ item.name }}-{{item.diamond_count}}</div>
+                            </div>
+                        </template>
+                    </el-select-v2>
                     <el-select v-model="trigger.action" placeholder="执行" size="large" >
                         <el-option v-for="item in miteInteractionStore.getCurrentActionOptions()" :key="item.value" :label="item.label"
                             :value="item.value" />
@@ -75,11 +84,25 @@ import {
     CONNECT_STATUS,
 } from "../../utils/index";
 import { useMITEInteractionStore } from '../../store/miteInteraction'
+import { getGiftListApi } from '../../api/commonApi';
 
 
 const miteInteractionStore = useMITEInteractionStore()
 const formRef = ref<FormInstance>();
-
+const giftOptions = ref([])
+const getGiftList  = () => {
+    getGiftListApi(627454899625).then((res: any) => {
+        if(res.status_code ==  0){
+            res.data.pages.forEach(page => {
+                page.gifts.forEach((giftItem) => {
+                    giftOptions.value.push(giftItem)
+                })
+            });
+        }
+        console.log(res)
+    })
+}
+getGiftList()
 function connectToGame() {
     miteInteractionStore.pushWSStatus = CONNECT_STATUS.LOADING  // 连接中
     if (!miteInteractionStore.pushWSSocket || miteInteractionStore.pushWSSocket.readyState === WebSocket.CLOSED) {
