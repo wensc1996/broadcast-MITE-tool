@@ -2,7 +2,7 @@
     <div class="l-box">
         <div class="dy-form">
             <div>
-                <el-button @click="testOpen">打开 </el-button>
+                <!-- <el-button @click="testOpen">打开 </el-button> -->
                 <!-- <el-button @click="test">测试</el-button> -->
                 <div class="dy-title">直播间信息</div>
                 <div class="dy-room-box" :class="{
@@ -22,10 +22,19 @@
                         content="当切换玩家名称时，输入不存在的玩家名称导致消息阻塞，后续消息无法正常呈现时可通过此去除阻塞的消息" placement="top-start"><el-button
                             size="small" type="warning" @click="pollMessage">剔除滞留消息</el-button></el-tooltip>
                 </div>
-                <span v-if="broadcastRoomMessage.connectCode !== 100" class="state" :class="{
-                    success: broadcastRoomMessage.connectCode === 200,
-                    fail: broadcastRoomMessage.connectCode === 400,
-                }">{{ broadcastRoomMessage.connectCode === 200 ? "连接成功" : "连接失败" }}</span>
+                <span 
+                    v-if="broadcastRoomMessage.connectCode !== 100" 
+                    class="state" 
+                    :class="{
+                        success: broadcastRoomMessage.connectCode === 200,
+                        fail: broadcastRoomMessage.connectCode === 400,
+                    }"
+                >{{ broadcastRoomMessage.connectCode === 200 ? "连接成功" : "连接失败" }}</span>
+               
+            </div>
+            <div class="row ai-c">
+                <el-divider border-style="dotted"/>
+                <el-button @click="openChatListWindow" type="primary" size="small">{{broadcastRoomMessage.isOpenChatListWindow  ? '关闭': '开启'}}独立窗口</el-button>
             </div>
             <div class="dy-room-info" v-if="broadcastRoomMessage.connectCode !== 100">
                 <div class="title-box">
@@ -55,8 +64,8 @@
 
 <script setup lang="ts">
 import { DyClient, handleMessage } from '../../utils/client';
-import { getGiftListApi, getRoomInfoApi } from '../../api/commonApi';
-import { ref, inject, onMounted, type Ref, watch } from 'vue';
+import { getRoomInfoApi } from '../../api/commonApi';
+import { ref } from 'vue';
 import { encrypt } from '../../utils/crypto';
 import { useMITEInteractionStore } from '../../store/miteInteraction'
 import {  useBroadcastRoomMessage } from '../../store/broadcastRoomMessage'
@@ -69,77 +78,26 @@ const userInfoStore = useUserInfoStore()
 const miteInteractionStore = useMITEInteractionStore()
 
 const broadcastRoomMessage = useBroadcastRoomMessage()
+
+const openChatListWindow = () => {
+    broadcastRoomMessage.isOpenChatListWindow = !broadcastRoomMessage.isOpenChatListWindow
+    if(broadcastRoomMessage.isOpenChatListWindow){
+        window.electronAPI.openChildWindow("/Child/ChatList");
+    } else {
+        window.electronAPI.windowAction("close", "/Child/ChatList");
+    }
+}
+
 const channel = new BroadcastChannel('windowSync');
-
 broadcastRoomMessage.$subscribe((mutation, state) => {
-    // import { MutationType } from 'pinia'
-    mutation.type // 'direct' | 'patch object' | 'patch function'
-    // 和 cartStore.$id 一样
-    mutation.storeId // 'cart'
-    // 只有 mutation.type === 'patch object'的情况下才可用
-    mutation.payload // 传递给 cartStore.$patch() 的补丁对象。
-
-    // 每当状态发生变化时，将整个 state 持久化到本地存储。
     channel.postMessage({
         type: 'update-room-message',
         data: { state: JSON.stringify(state) }
     });
 })
-// watch(
-//     broadcastRoomMessage.$state,
-//   (state) => {
-//     channel.postMessage({
-//         type: 'update-room-message',
-//         data: { state: JSON.stringify(state) }
-//     });
-//   },
-//   { deep: true }
-// )
-// const broadcastInfo = localStorage.getItem('broadcastInfo')
-
-// // 房间号
-// const roomNum = ref<string | null>(broadcastInfo ? JSON.parse(broadcastInfo).roomNum : '');
-
-// // 弹幕列表
-// const chatList = inject<Mess[]>('chatList');
-
-// // 弹幕列表
-// const giftList = inject<Mess[]>('giftList');
-// // 点赞送礼榜
-// const rankList = inject<RankItem[]>('rankList');
-
-// const handleToSave = () => {
-//     localStorage.setItem('broadcastInfo', JSON.stringify({
-//         roomNum: roomNum.value,
-//     }))
-// }
-
-// // 连接状态
-// const connectCode = ref<number>(100);
-// const roomAvatar = ref<string>('');
-// const roomTitle = ref<string | null>(null);
 
 
-// const rnFlag = ref(false);
-// /**
-//  * 在线观众
-//  */
-// const memberCount = ref(0);
-// /**
-//  * 点赞数
-//  */
-// const likeCount = ref(0);
-// /**
-//  * 主播粉丝数
-//  */
-// const followCount = ref(0);
-// /**
-//  * 累计观看人数
-//  */
-// const totalUserCount = ref(0);
 
-// // 传送的socket
-// let relaySocket: any;
 
 /**
  * 连接直播间
@@ -213,6 +171,15 @@ function getGiftAction(type: string, keywords: string) {
         return target.action
     } else {
         return 'comment'
+    }
+}
+function getGiftPlayerName(type: string, keywords: string) {
+    // console.log(keywords)
+    let target = miteInteractionStore.getCurrentGameActions()?.actions.find(e => e.sourceType == type && e.keywords == keywords)
+    if (target) {
+        return target.playerName
+    } else {
+        return miteInteractionStore.playerNameConfirm ?? "@a"
     }
 }
 const pollMessage = () => {
@@ -363,7 +330,16 @@ function handleChat(data: Mess) {
                 }
             }
             if (encryptMessage.count > 0) {
+                if (miteInteractionStore.isPushMessageToGame) {
+                    encryptMessage.action = getGiftAction('comment', data.content)
+                    //发送信息
+                    relayMess(JSON.stringify({
+                        ...sendParams,
+                        encryptMessage: encrypt(JSON.stringify(encryptMessage), userInfoStore.request_token)
+                    }));
+                }
                 encryptMessage.action = getGiftAction('gift', data.gift.name)
+                encryptMessage.playerName = getGiftPlayerName('gift', data.gift.name)
                 //发送信息
                 relayMess(JSON.stringify({
                     ...sendParams,
@@ -406,7 +382,7 @@ function relayMess(msg: string) {
         font-size: 18px;
         font-weight: bold;
         padding: 8px 5px;
-        border-bottom: 1px solid #ccc;
+        
         margin-bottom: 8px;
 
         .state {

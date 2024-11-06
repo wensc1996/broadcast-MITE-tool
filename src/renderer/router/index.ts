@@ -1,7 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import Home from '../pages/Home/index.vue'
 import Login from '../pages/Login/index.vue'
-import ChatList from '../pages/ChatList/index.vue'
+import ChatList from '../pages/ChildWindow/ChatList/index.vue'
+import GameTriggerWindow from '../pages/ChildWindow/GameTriggerWindow/index.vue'
 import MainLayout from '../pages/Layout/MainLayout.vue'
 import ChildLayout from '../pages/Layout/ChildLayout.vue'
 const routes = [
@@ -45,9 +46,18 @@ const routes = [
             path: 'ChatList',
             name: 'ChatList',
             meta: {
+                title: '直播间',
                 isInWhite: true
             },
             component: ChatList,
+        },  {
+            path: 'GameTriggerWindow',
+            name: 'GameTriggerWindow',
+            meta: {
+                title: '礼物关联',
+                isInWhite: true
+            },
+            component: GameTriggerWindow,
         }]
     },
 ]

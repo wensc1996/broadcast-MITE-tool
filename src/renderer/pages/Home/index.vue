@@ -16,8 +16,7 @@
             </div>
         </div>
         <el-divider/>
-        <div class="main row jc-sb" @mouseenter="handleIgnoreMouse($event, true)"
-            @mouseleave="handleIgnoreMouse(false)">
+        <div class="main row jc-sb">
             <div class="left flex1">
                 <MITEInteraction></MITEInteraction>
             </div>
@@ -29,7 +28,6 @@
     </div>
 </template>
 <script setup lang="ts">
-import { ref, reactive, provide, readonly } from "vue";
 import Left from "./Left.vue";
 import Right from "./Right.vue";
 import MITEInteraction from './MITEInteraction.vue'
@@ -43,29 +41,6 @@ const settingStore = useSettingsHikeStore().getCurrentPathSetting(route);
 import { useUserInfoStore } from '../../store/userInfo'
 
 const userInfoStore = useUserInfoStore()
-
-const handleIgnoreMouse = (flag: boolean) => {
-    if (flag) {
-        if (settingStore.onTop) {
-            window.electronAPI.setIgnoreMouseEvent(true, { forward: true });
-        } else {
-            window.electronAPI.setIgnoreMouseEvent(false);
-        }
-    } else {
-        window.electronAPI.setIgnoreMouseEvent(false);
-    }
-};
-
-// 弹幕表
-const chatList = reactive<Mess[]>([]);
-// 弹幕表
-const giftList = reactive<Mess[]>([]);
-// 点赞送礼榜
-const rankList = reactive<RankItem[]>([]);
-
-provide("chatList", chatList);
-provide("giftList", giftList);
-provide("rankList", rankList);
 
 </script>
 

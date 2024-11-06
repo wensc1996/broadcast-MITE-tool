@@ -9,7 +9,6 @@ import { login, refreshLoginTokenTime } from "../../api/commonApi";
 import { useRouter } from "vue-router";
 import { useUserInfoStore } from '../../store/userInfo'
 
-
 const userInfoStore = useUserInfoStore()
 const router = useRouter();
 // do not use same name with ref
@@ -46,29 +45,17 @@ const onSubmit = () => {
     login_token: userInfoStore.login_token ?? null,
     version: config.version
   }).then((res: any) => {
-    console.log(res);
     if (res.code == 0) {
       localStorage.setItem("loginForm", JSON.stringify(loginForm));
       // res.data.password = loginForm.password;
       Object.assign(userInfoStore, res.data)
-      refreshAliveTime();
       router.push("/Main/Home");
     } else {
       res.msg && ElMessage.error(res.msg);
     }
   });
 };
-const refreshAliveTime = () => {
-  let timer = setInterval(() => {
-    refreshLoginTokenTime(userInfoStore).then((res: any) => {
-      if (res.code == 0) {
-        console.log("刷新token时间成功");
-      } else {
-        ElMessage.error(res.msg);
-      }
-    });
-  }, 30 * 60 * 1000);
-};
+
 const checkLatest = () => {
   // checkLatestVersion().then(res => {
   //   if(res.status == 200 && res.data.version < config.version) {

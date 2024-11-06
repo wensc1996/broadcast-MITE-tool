@@ -27,7 +27,7 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
     width: width,
     height: height,
     useContentSize: true,
-    autoHideMenuBar: true,
+    // autoHideMenuBar: true,
     icon: __dirname + "./static/icon.jpg", // 图标路径
     webPreferences: {
       preload: join(__dirname, "preload.js"),
@@ -36,18 +36,27 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
       webSecurity: false,
     },
     transparent: true,
-    frame: false, // 无边框（可选，取决于你的需求）
+    // frame: false, // 无边框（可选，取决于你的需求）
   };
   let childWindow = new BrowserWindow(config);
   if (process.env.NODE_ENV === "development") {
     const rendererPort = process.argv[2];
-    childWindow.loadURL(`http://localhost:${rendererPort}/index.html/#/${pathName}`);
+    childWindow.loadURL(`http://localhost:${rendererPort}/index.html/#${pathName}`);
   } else {
-    childWindow.loadFile(join(app.getAppPath(), "renderer", `index.html/#/${pathName}`));
+    childWindow.loadFile(join(app.getAppPath(), "renderer", `index.html/#${pathName}`));
   }
-  if (process.env.NODE_ENV !== "development") {
-    childWindow.removeMenu();
-  }
+  // if (process.env.NODE_ENV !== "development") {
+  //   childWindow.removeMenu();
+  // }
+  childWindow.on('close',(e) => {
+    setTimeout(() => {
+      childWindowCache.forEach((childWindowItem,  childWindowItemIndex) => {
+        if(childWindowItem.pathName.match(pathName)){
+          childWindowCache.splice(childWindowItemIndex, 1);
+        }
+      })
+    }, 0);
+  })
 
   childWindow.webContents.on('dom-ready', () => {
     disableMouseNavigation(childWindow);
@@ -62,9 +71,8 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
 }
 
 app.whenReady().then(() => {
-  createChildWindow("Main/Login");
-  createChildWindow("Child/ChatList", 420, 600)
-
+  createChildWindow("/Main/Login");
+  // createChildWindow("Child/ChatList", 420, 600)
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
@@ -78,7 +86,7 @@ app.whenReady().then(() => {
     // On macOS it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) {
-      createChildWindow("Main/Home");
+      createChildWindow("/Main/Login");
     }
   });
 });
@@ -94,8 +102,13 @@ ipcMain.on("message", (event, message) => {
 ipcMain.on("message", (event, message) => {
   console.log(message);
 });
+
+ipcMain.on("open-child-window", (event, path) => {
+  createChildWindow(path, 420, 600)
+});
+
 ipcMain.on("window-action", (event, action, pathName) => {
-  let targetWindow = childWindowCache.find(e => e.pathName.match(pathName));
+  let targetWindow = childWindowCache.find(e => e.pathName.match(pathName) || pathName.match('Main'));
   if(targetWindow){
     if (action == "minimize") {
       targetWindow.windowInstance.minimize();
@@ -112,10 +125,14 @@ ipcMain.on("window-action", (event, action, pathName) => {
         targetWindow.windowInstance.maximize();
       }
     } else  if (action == "close") {
-      let targetWindowIndex = childWindowCache.findIndex(e  => e.pathName.match(pathName));
-      if(targetWindowIndex != -1){
-        childWindowCache[targetWindowIndex].windowInstance.close();
-        childWindowCache.splice(targetWindowIndex, 1);
+      if(pathName.match('Main')) {
+        if (process.platform !== "darwin") app.quit();
+      } else {
+        childWindowCache.forEach((childWindowItem,  childWindowItemIndex) => {
+          if(childWindowItem.pathName.match(pathName)){
+            childWindowItem.windowInstance.close();
+          }
+        })
       }
     }
   }
@@ -126,7 +143,16 @@ ipcMain.on("window-action", (event, action, pathName) => {
 
 // 自定义的事件触发刷新
 ipcMain.on("refresh-window", (event, pathName) => {
+  // console.log(childWindowCache.length)
   let targetWindow = childWindowCache.find(e => e.pathName.match(pathName))?.windowInstance;
+  childWindowCache.forEach((childWindowItem,  childWindowItemIndex) => {
+    
+    if(!childWindowItem.pathName.match("Main")){
+      childWindowItem.windowInstance.close()
+      // childWindowCache.splice(childWindowItemIndex, 1);
+    }
+  })
+  // childWindowCache = childWindowCache.filter(childWindowItem => childWindowItem.pathName.match("Main"))
   targetWindow?.webContents.reload();
 });
 ipcMain.on("always-top", (event, flag, pathName) => {

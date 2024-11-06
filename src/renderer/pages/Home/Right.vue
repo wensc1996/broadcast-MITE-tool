@@ -1,5 +1,5 @@
     <template>
-        <div class="r-box">
+        <div class="r-box" v-if="!broadcastRoomMessage.isOpenChatListWindow">
             <div class="mess-box">
                 <div class="mess-h">
                     <div class="mess-h-tool">

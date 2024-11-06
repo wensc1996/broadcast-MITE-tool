@@ -2,7 +2,7 @@
     <div Title>
         <div class="row ai-c window-action jc-sb drag">
             <div class="left row ai-c">
-                <div class="title">wensc-直播互动工具</div>
+                <div class="title">{{title ?? 'wensc-直播互动工具'}}</div>
                 <div class="op-btns row ai-c no-drag" v-if="windowActions?.includes('main')">
                     <img src="../assets/icons/refresh-icon.png" title="刷新" alt="" class="zip-icon" @click="refresh" />
                     <img src="../assets/icons/delete-icon.png" title="清除缓存数据" alt="清除缓存数据" class="zip-icon"
@@ -45,24 +45,22 @@
     </div>
 </template>
 <script lang="ts" setup>
-import { inject, ref, defineProps } from "vue";
+import { inject, ref, defineProps, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useRouter, useRoute } from "vue-router";
-import { logoutApi } from "../api/commonApi";
+import { logoutApi, refreshLoginTokenTime } from "../api/commonApi";
 
 import { useUserInfoStore } from "../store/userInfo";
 import { useSettingsHikeStore } from "../store/settingsHike";
 const settingsHikeStore  = useSettingsHikeStore()
 
-
 const userInfoStore = useUserInfoStore();
 const router = useRouter();
 const route = useRoute();
-console.log(route);
 const props = defineProps<{
-    windowActions:  string[]
+    windowActions: string[],
+    title: string
 }>();
-console.log(props)
 const currentSettings = settingsHikeStore.getCurrentPathSetting(route)
 
 const devShow = ref(process.env.NODE_ENV === "development" ? true : false);
@@ -74,14 +72,14 @@ const logout = () => {
             if (res.code == 0) {
                 ElMessage.success("退出成功");
                 localStorage.removeItem("userInfo");
-                window.electronAPI.windowAction("close", route.name as string);
+                window.electronAPI.windowAction("close", route.path as string);
             } else {
                 ElMessage.error("退出失败");
-                window.electronAPI.windowAction("close", route.name as string);
+                window.electronAPI.windowAction("close", route.path as string);
             }
         })
         .catch(() => {
-            window.electronAPI.windowAction("close", route.name as string);
+            window.electronAPI.windowAction("close", route.path as string);
         });
 };
 const clearLocalStroage = () => {
@@ -91,7 +89,9 @@ const clearLocalStroage = () => {
         type: "warning",
     })
         .then(() => {
+            localStorage.removeItem("broadcastRoomMessage");
             localStorage.removeItem("miteInteraction");
+            localStorage.removeItem("settingsHike");
             refresh();
             ElMessage({
                 type: "success",
@@ -110,10 +110,10 @@ const toggleVisiable = () => {
 };
 
 const minimize = () => {
-    window.electronAPI.windowAction("minimize", route.name as string);
+    window.electronAPI.windowAction("minimize", route.path as string);
 };
 const maximize = () => {
-    window.electronAPI.windowAction("maximize", route.name as string);
+    window.electronAPI.windowAction("maximize", route.path as string);
 };
 const close = () => {
     ElMessageBox.confirm("确定退出吗？", "提示", {
@@ -121,13 +121,17 @@ const close = () => {
         cancelButtonText: "取消",
         type: "warning",
     }).then(() => {
-        logout()
+        if(route.name == 'Home'){
+            logout()
             .then((res) => {
-                window.electronAPI.windowAction("close", route.name as string);
+                window.electronAPI.windowAction("close", route.path as string);
             })
             .catch(() => {
-                window.electronAPI.windowAction("close", route.name as string);
+                window.electronAPI.windowAction("close", route.path as string);
             });
+        } else  {
+            window.electronAPI.windowAction("close", route.path as string);
+        }
     })
     .catch(() => { });
 };
@@ -137,8 +141,25 @@ const toggleOnTop = () => {
     window.electronAPI.alwaysTop(currentSettings.onTop, route.name as string);
 };
 const openDevTool = () => {
-    window.electronAPI.openDevTool();
+    window.electronAPI.openDevTool(route.path);
 };
+let timer = null;
+const refreshAliveTime = () => {
+    timer = setInterval(() => {
+    refreshLoginTokenTime(userInfoStore).then((res: any) => {
+      if (res.code == 0) {
+        console.log("刷新token时间成功");
+      } else {
+        ElMessage.error(res.msg);
+      }
+    });
+  }, 30 *  60 * 1000);
+};
+watch(route, (route) => {
+    if(route.name == 'Home') {
+        refreshAliveTime()
+    }
+} ,{ immediate: true })
 // const toggleSmaller = () => {
 //     settingStore.smaller = !settingStore.smaller;
 //     if (settingStore.smaller) {

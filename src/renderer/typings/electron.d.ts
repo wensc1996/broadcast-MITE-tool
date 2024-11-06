@@ -9,10 +9,11 @@ export default interface ElectronApi {
   sendMessage: (message: string) => void
   alwaysTop: (flag: boolean, pathName: string) => void;
   setOpcity: (opacity: number) => void;
-  setIgnoreMouseEvent: (ignore: boolean, options?: IgnoreMouseEventsOptions) => void;
+  setIgnoreMouseEvent: (ignore: boolean, options: IgnoreMouseEventsOptions, path: string) => void;
   setSize: (size: number[]) => void;
+  openChildWindow: (path: string) => void;
   sizeStore: () => void;
-  openDevTool: () => void;
+  openDevTool: (routePath: string) => void;
 }
 
 declare global {

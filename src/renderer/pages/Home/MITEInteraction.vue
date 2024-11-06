@@ -2,7 +2,7 @@
     <div MITEInteraction>
         <el-form ref="formRef" :model="miteInteractionStore" label-width="auto" class="demo-dynamic">
             <div class="row jc-sb">
-                <el-form-item label="游戏推送地址" prop="replayWs" :rules="{
+                <el-form-item label="游戏推送地址" prop="pushWS" :rules="{
                     required: true,
                     trigger: 'change',
                     message: '请输入游戏推送地址',
@@ -14,14 +14,14 @@
                             :disabled="miteInteractionStore.pushWSStatus == CONNECT_STATUS.OPEN">转发</el-button>
                     </div>
                 </el-form-item>
-                <el-switch v-model="miteInteractionStore.isPushMessageToGame" size="large" active-text="推送评论"
+                <el-switch v-model="miteInteractionStore.isPushMessageToGame" size="large" active-text="消息推送"
                         inactive-text="关闭推送" />
             </div>
             <div class="row ai-c" >
-                <el-form-item label="玩家名称" prop="playerName" :rules="{
+                <el-form-item label="推送玩家名称" prop="playerName" :rules="{
                     required: true,
                     trigger: 'blur',
-                    message: '请输入玩家名称',
+                    message: '请输入推送玩家名称',
                 }">
                     <el-input v-model="miteInteractionStore.playerName" class="suffix-button" @blur="confirmPlayerName"></el-input>
                     <p class="player-name-tips">可以使用"@a"表示全部，"wensc,lucy"表示wensc和lucy，"@a-wensc,lucy"表示除了wensc,lucy之外的全部用户</p>
@@ -38,39 +38,62 @@
                         :value="item.value"></el-option>
                 </el-select>
             </el-form-item>
-
-            <el-form-item style="margin-top: 20px" v-for="(trigger, index) in miteInteractionStore.getCurrentGameActions()?.actions"
-                :key="trigger.key" :label="'触发器' + (index + 1)" :prop="'trigger.' + index + '.value'" :rules="{
-                    required: true,
-                    trigger: 'change',
-                    validator: validatePass,
-                }">
-                <div class="row ai-c flex1 jc-sb">
-                    <el-select v-model="trigger.sourceType" placeholder="来源类别" size="large" >
-                        <el-option v-for="item in triggerTypeOptions" :disabled="item.disabled"
-                            :key="item.value" :label="item.label" :value="item.value" />
-                    </el-select>
-                    <!-- <el-input v-model="trigger.keywords" placeholder="关键字" style="min-width: 100px" /> -->
-                    <el-select-v2 v-model="trigger.keywords" placeholder="关键字" size="default" filterable :options="giftOptions" :props="{
-                        label: 'name',
-                        value: 'name'
-                    }">
-                        <template #default="{item}">
-                            <div class="col">
-                                <div>{{ item.name }}-{{item.diamond_count}}</div>
-                            </div>
-                        </template>
-                    </el-select-v2>
-                    <el-select v-model="trigger.action" placeholder="执行" size="large" >
-                        <el-option v-for="item in miteInteractionStore.getCurrentActionOptions()" :key="item.value" :label="item.label"
-                            :value="item.value" />
-                    </el-select>
-                    <el-button type="danger" @click.prevent="removeDomain(trigger)">删除</el-button>
+            <div class="row ai-c">
+                <el-divider border-style="dotted"/>
+                <el-button @click="openGameTriggerWindow" size="small" type="primary">{{miteInteractionStore.isOpenTriggerWindow ? '关闭': '开启'}}独立窗口</el-button>
+            </div>
+            <div class="action-list">
+                <div v-for="(trigger, index) in miteInteractionStore.getCurrentGameActions()?.actions"
+                    :key="trigger.key">
+                    <el-form-item 
+                        style="margin-top: 20px" 
+                        :prop="'trigger.' + index + '.playerName'" 
+                        label="接收玩家名称"
+                        :rules="{
+                            required: true,
+                            trigger: 'change',
+                            validator: validatePass,
+                        }" 
+                        >
+                        <div class="row ai-c flex1">
+                            <el-input v-model="trigger.playerNameTemp" class="suffix-button" @blur="confirmGiftPlayerName(trigger)" placeholder='可以使用"@a"表示全部，"wensc,lucy"表示wensc和lucy，"@a-wensc,lucy"表示除了wensc,lucy之外的全部用户'</el-input>
+                            <el-button type="danger" @click.prevent="removeDomain(trigger)">删除</el-button>
+                        </div>
+                    </el-form-item>
+                    <el-form-item  :label="'触发器' + (index + 1)" 
+                        :prop="'trigger.' + index + '.value'" 
+                        :rules="{
+                            required: true,
+                            trigger: 'change',
+                            validator: validatePass,
+                        }">
+                        <div class="row ai-c flex1 jc-sb">
+                            <el-select v-model="trigger.sourceType" placeholder="来源类别" size="large" >
+                                <el-option v-for="item in triggerTypeOptions" :disabled="item.disabled"
+                                    :key="item.value" :label="item.label" :value="item.value" />
+                            </el-select>
+                            <!-- <el-input v-model="trigger.keywords" placeholder="关键字" style="min-width: 100px" /> -->
+                            <el-select-v2 v-model="trigger.keywords" placeholder="关键字" size="default" filterable :options="miteInteractionStore.giftOptions" :props="{
+                                label: 'name',
+                                value: 'name'
+                            }">
+                                <template #default="{item}">
+                                    <div class="col">
+                                        <div>{{ item.name }}-{{item.diamond_count}}</div>
+                                    </div>
+                                </template>
+                            </el-select-v2>
+                            <el-select v-model="trigger.action" placeholder="执行" size="large" >
+                                <el-option v-for="item in miteInteractionStore.getCurrentActionOptions()" :key="item.value" :label="item.label" :value="item.value" />
+                            </el-select>
+                        </div>
+                    </el-form-item>
+                    <el-divider border-style="dotted"/>
                 </div>
-            </el-form-item>
-            <el-form-item>
-                <el-button type="primary" @click="addDomain">增加</el-button>
-            </el-form-item>
+                <el-form-item>
+                    <el-button type="primary" @click="addDomain">增加</el-button>
+                </el-form-item>
+            </div>
         </el-form>
     </div>
 </template>
@@ -89,13 +112,27 @@ import { getGiftListApi } from '../../api/commonApi';
 
 const miteInteractionStore = useMITEInteractionStore()
 const formRef = ref<FormInstance>();
-const giftOptions = ref([])
+
+// const channel = new BroadcastChannel('windowSync');
+// miteInteractionStore.$subscribe((mutation, state) => {
+//     console.log(state)
+//     channel.postMessage({
+//         type: 'update-game-trigger',
+//         data: { state: JSON.stringify(state) }
+//     });
+// })
+
 const getGiftList  = () => {
     getGiftListApi(627454899625).then((res: any) => {
         if(res.status_code ==  0){
+            miteInteractionStore.giftOptions = []
             res.data.pages.forEach(page => {
                 page.gifts.forEach((giftItem) => {
-                    giftOptions.value.push(giftItem)
+                    miteInteractionStore.giftOptions.push({
+                        name: giftItem.name,
+                        diamond_count: giftItem.diamond_count,
+                        imgUrl:  giftItem.icon.url_list[0]
+                    })
                 })
             });
         }
@@ -124,6 +161,15 @@ function connectToGame() {
     }
 }
 
+const openGameTriggerWindow = () => {
+    miteInteractionStore.isOpenTriggerWindow = !miteInteractionStore.isOpenTriggerWindow
+    if(miteInteractionStore.isOpenTriggerWindow){
+        window.electronAPI.openChildWindow("/Child/GameTriggerWindow");
+    } else {
+        window.electronAPI.windowAction('close', "/Child/GameTriggerWindow");
+    }
+}
+
 const removeDomain = (item: any) => {
     const index = miteInteractionStore.getCurrentGameActions()?.actions.indexOf(item);
     if (index !== -1 && index !== undefined) {
@@ -137,10 +183,13 @@ const addDomain = () => {
         sourceType: "gift",
         keywords: "",
         action: "",
+        playerNameTemp: miteInteractionStore.playerNameConfirm,
+        playerName: miteInteractionStore.playerNameConfirm
     });
 };
 
 const validatePass = (rule: any, value: any, callback: any) => {
+    console.log(rule)
     let current = miteInteractionStore.getCurrentGameActions()?.actions[Number(rule.field.split(".")[1])];
     if (current?.sourceType === "") {
         callback(new Error("请选择来源类别"));
@@ -148,6 +197,8 @@ const validatePass = (rule: any, value: any, callback: any) => {
         callback(new Error("请输入关键字"));
     } else if (current?.action === "") {
         callback(new Error("请选择操作"));
+    } else if(current?.playerNameTemp === ""){
+        callback(new Error("请输入接收玩家名称"));
     } else {
         callback();
     }
@@ -159,12 +210,24 @@ const confirmPlayerName = () => {
         ElMessage.success("修改成功");
     }
 };
+
+const confirmGiftPlayerName = (trigger) => {
+    if(trigger.playerName != trigger.playerNameTemp) {
+        trigger.playerName = trigger.playerNameTemp;
+        ElMessage.success("修改成功");
+    }
+}
 </script>
 <style lang="less">
 div[MITEInteraction]{
     .player-name-tips{
         line-height: 16px;
         color: #aaa;
+    }
+    .action-list{
+        border: 1px solid #eee;
+        padding: 5px;
+        border-radius: 5px;
     }
 }
 </style>

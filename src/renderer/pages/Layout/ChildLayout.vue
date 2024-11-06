@@ -1,7 +1,7 @@
 <template>
     <div Child>
         <div class="view col overflow-y-h unselectable">
-            <Title :windowActions="windowActions"></Title>
+            <Title :windowActions="windowActions" :title="route.meta.title as string"></Title>
             <div class="flex1 content overflow-y" :style="{
                 background: positiveChangeBackground()
             }">
@@ -22,7 +22,7 @@ const currentSettings = settingsHikeStore.getCurrentPathSetting(route)
 const positiveChangeBackground = () => {
     return currentSettings.backgroundColor
 }
-const windowActions= ref<string[]>(['child', 'skin','close']);
+const windowActions= ref<string[]>(['child', 'skin']);
 </script>
 <style lang="less">
 div[Child]{

@@ -1,5 +1,7 @@
 <template>
-    <div class="r-box">
+    <div class="r-box" 
+        @mouseenter="handleIgnoreMouse(true)"
+        @mouseleave="handleIgnoreMouse(false)">
         <div class="mess-box">
             <div class="mess-h">
                 <div class="mess-h-tool">
@@ -56,16 +58,33 @@
 </template>
 
 <script setup lang="ts">
-import { useBroadcastRoomMessage } from '../../store/broadcastRoomMessage'
+import { useBroadcastRoomMessage } from '../../../store/broadcastRoomMessage'
+import { useSettingsHikeStore } from '../../../store/settingsHike'
+import { useRoute } from 'vue-router';
 const broadcastRoomMessage = useBroadcastRoomMessage()
+const route = useRoute()
 const channel = new BroadcastChannel('windowSync');
 channel.addEventListener('message', (event) => {
-if (event.data.type === 'update-room-message') {
-    console.log(event.data.data.state)
-    broadcastRoomMessage.$patch(JSON.parse(event.data.data.state))
-    // Object.assign(broadcastRoomMessage.$state,  JSON.parse(event.data.data.state))
-}
+    if (event.data.type === 'update-room-message') {
+        console.log(event.data.data.state)
+        broadcastRoomMessage.$patch(JSON.parse(event.data.data.state))
+        // Object.assign(broadcastRoomMessage.$state,  JSON.parse(event.data.data.state))
+    }
 });
+
+const settingsHikeStore = useSettingsHikeStore()
+const settingStore = settingsHikeStore.getCurrentPathSetting(route)
+const handleIgnoreMouse = (flag: boolean) => {
+    if (flag) {
+        if (settingStore.onTop) {
+            window.electronAPI.setIgnoreMouseEvent(true, { forward: true }, route.path);
+        } else {
+            window.electronAPI.setIgnoreMouseEvent(false, { forward: true }, route.path);
+        }
+    } else {
+        window.electronAPI.setIgnoreMouseEvent(false, { forward: true }, route.path);
+    }
+};
 /**
 * 获取信息类型
 * @param type

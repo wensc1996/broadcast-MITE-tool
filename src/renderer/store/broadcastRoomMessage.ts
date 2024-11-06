@@ -1,4 +1,3 @@
-import { watch } from "fs";
 import { defineStore } from "pinia";
 
 export const useBroadcastRoomMessage = defineStore('broadcastRoomMessage', {
@@ -28,6 +27,10 @@ export const useBroadcastRoomMessage = defineStore('broadcastRoomMessage', {
         giftList: [] as Mess[],
         rankList: [] as RankItem[],
         roomNum: '',
-        rnFlag: false
+        rnFlag: false,
+        isOpenChatListWindow: false
     }),
+    persist: {
+        pick: ['roomNum']
+    }
 })

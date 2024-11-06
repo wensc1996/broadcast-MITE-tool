@@ -15,6 +15,12 @@ export const useSettingsHikeStore = defineStore('settingsHike', {
             opcity: 10,
             backgroundColor: 'rgba(0,0,0,1)',
             onTop: false,
+        }, {
+            pathName: 'GameTriggerWindow',
+            smaller: false,
+            opcity: 10,
+            backgroundColor: 'rgba(0,0,0,1)',
+            onTop: false,
         }]
     }),
     getters: {

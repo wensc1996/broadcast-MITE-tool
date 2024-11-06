@@ -26,7 +26,7 @@ watch(route, (route)  => {
     if(route.name == 'Login') {
         windowActions.value = ['min', 'max', 'close']
     } else {
-        windowActions.value = ['main','min', 'max', 'close']
+        windowActions.value = ['main','min', 'max',  'skin', 'child', 'close']
     }
 }, {
     immediate: true

@@ -1,6 +1,6 @@
 {
   "name": "mite-broadcast-tool",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "MITE-直播互动工具",
   "main": "main/main.js",
   "scripts": {

@@ -10,6 +10,8 @@ export const useMITEInteractionStore = defineStore('miteInteraction', {
         playerName: "",
         playerNameConfirm: "",
         currentGameType: gameTypeOptions[0].value,
+        giftOptions: [],
+        isOpenTriggerWindow: false,
         gameWithActions: gameTypeOptions.map(e => {
             return {
                 gameType: e.value,
@@ -19,6 +21,8 @@ export const useMITEInteractionStore = defineStore('miteInteraction', {
                         sourceType: "gift",
                         keywords: "",
                         action: "",
+                        playerNameTemp: '',
+                        playerName: ''
                     },
                 ],
             }
@@ -35,6 +39,6 @@ export const useMITEInteractionStore = defineStore('miteInteraction', {
         }
     },
     persist: {
-        omit: ['pushWSStatus', 'pushWSSocket'],
+        omit: ['pushWSStatus', 'pushWSSocket', 'isOpenTriggerWindow'],
     },
 })
