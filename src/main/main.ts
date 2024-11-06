@@ -27,7 +27,7 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
     width: width,
     height: height,
     useContentSize: true,
-    // autoHideMenuBar: true,
+    autoHideMenuBar: true,
     icon: __dirname + "./static/icon.jpg", // 图标路径
     webPreferences: {
       preload: join(__dirname, "preload.js"),
@@ -36,18 +36,18 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
       webSecurity: false,
     },
     transparent: true,
-    // frame: false, // 无边框（可选，取决于你的需求）
+    frame: false, // 无边框（可选，取决于你的需求）
   };
   let childWindow = new BrowserWindow(config);
   if (process.env.NODE_ENV === "development") {
     const rendererPort = process.argv[2];
-    childWindow.loadURL(`http://localhost:${rendererPort}/index.html/#${pathName}`);
+    childWindow.loadURL(`http://localhost:${rendererPort}/index.html#${pathName}`);
   } else {
-    childWindow.loadFile(join(app.getAppPath(), "renderer", `index.html/#${pathName}`));
+    childWindow.loadFile(join(app.getAppPath(), "renderer", `index.html`), {hash: pathName});
   }
-  // if (process.env.NODE_ENV !== "development") {
-  //   childWindow.removeMenu();
-  // }
+  if (process.env.NODE_ENV !== "development") {
+    childWindow.removeMenu();
+  }
   childWindow.on('close',(e) => {
     setTimeout(() => {
       childWindowCache.forEach((childWindowItem,  childWindowItemIndex) => {
