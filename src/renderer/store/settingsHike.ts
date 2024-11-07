@@ -28,7 +28,7 @@ export const useSettingsHikeStore = defineStore('settingsHike', {
             return (route : RouteLocationNormalizedLoadedGeneric) => state.pathSetting.find((e:any) => route.path.match(e.pathName))
         }
     },
-    // persist: {
-    //     omit: ['onTop', 'smaller'],
-    // },
+    persist: {
+        omit: ['onTop', 'smaller'],
+    },
 })

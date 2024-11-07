@@ -22,7 +22,11 @@ const currentSettings = settingsHikeStore.getCurrentPathSetting(route)
 const positiveChangeBackground = () => {
     return currentSettings.backgroundColor
 }
-const windowActions= ref<string[]>(['child', 'skin']);
+const windowActions= ref<string[]>(['child', 'skin', 'close']);
+
+watch(route, (route) => {
+    document.title = route.meta.title as string ?? 'wensc-直播互动工具';
+} ,{ immediate: true })
 </script>
 <style lang="less">
 div[Child]{

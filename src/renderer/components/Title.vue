@@ -52,7 +52,11 @@ import { logoutApi, refreshLoginTokenTime } from "../api/commonApi";
 
 import { useUserInfoStore } from "../store/userInfo";
 import { useSettingsHikeStore } from "../store/settingsHike";
+import { useMITEInteractionStore } from "../store/miteInteraction";
+import { useBroadcastRoomMessage } from "../store/broadcastRoomMessage";
+const miteInteractionStore = useMITEInteractionStore()
 const settingsHikeStore  = useSettingsHikeStore()
+const broadcastRoomMessageStore = useBroadcastRoomMessage()
 
 const userInfoStore = useUserInfoStore();
 const router = useRouter();
@@ -116,24 +120,23 @@ const maximize = () => {
     window.electronAPI.windowAction("maximize", route.path as string);
 };
 const close = () => {
-    ElMessageBox.confirm("确定退出吗？", "提示", {
-        confirmButtonText: "确认",
-        cancelButtonText: "取消",
-        type: "warning",
-    }).then(() => {
-        if(route.name == 'Home'){
+    if(route.name == 'Home'){
+        ElMessageBox.confirm("确定退出吗？", "提示", {
+            confirmButtonText: "确认",
+            cancelButtonText: "取消",
+            type: "warning",
+        }).then(() => {
             logout()
-            .then((res) => {
-                window.electronAPI.windowAction("close", route.path as string);
-            })
-            .catch(() => {
-                window.electronAPI.windowAction("close", route.path as string);
-            });
-        } else  {
-            window.electronAPI.windowAction("close", route.path as string);
-        }
-    })
-    .catch(() => { });
+                .then((res) => {
+                    window.electronAPI.windowAction("close", route.path as string);
+                })
+                .catch(() => {
+                    window.electronAPI.windowAction("close", route.path as string);
+                });
+        }).catch(() => { });
+    } else  {
+        window.electronAPI.windowAction("close", route.path as string);
+    }
 };
 
 const toggleOnTop = () => {
