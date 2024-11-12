@@ -18,9 +18,6 @@
             <div class="dy-title row jc-sb">
                 <div class="row ai-c">
                     <span style="margin-right:5px">弹幕信息</span>
-                    <el-tooltip class="box-item" effect="dark"
-                        content="当切换玩家名称时，输入不存在的玩家名称导致消息阻塞，后续消息无法正常呈现时可通过此去除阻塞的消息" placement="top-start"><el-button
-                            size="small" type="warning" @click="pollMessage">剔除滞留消息</el-button></el-tooltip>
                 </div>
                 <span 
                     v-if="broadcastRoomMessage.connectCode !== 100" 
@@ -181,12 +178,6 @@ function getGiftPlayerName(type: string, keywords: string) {
     } else {
         return miteInteractionStore.playerNameConfirm ?? "@a"
     }
-}
-const pollMessage = () => {
-    relayMess(JSON.stringify({
-        login_token: "pollMessage",
-        account: userInfoStore.account,
-    }));
 }
 const testOpen = () =>  {
     window.open('https://wensc.cn')

@@ -1,7 +1,9 @@
 <template>
     <div Main>
         <div class="view col overflow-y-h unselectable">
-            <Title :windowActions="windowActions"></Title>
+            <Title :windowActions="windowActions" :style="{
+                background: positiveChangeBackground()
+            }"></Title>
             <div class="flex1 content overflow-y" :style="{
                 background: positiveChangeBackground()
             }">

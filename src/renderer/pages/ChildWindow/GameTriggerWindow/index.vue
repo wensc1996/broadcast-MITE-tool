@@ -12,11 +12,11 @@
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="triggerItem in current?.actions" class="trigger-item">
-                    <td class="gift-image"><img :src="getGiftInfo(triggerItem.keywords)?.imgUrl" alt=""  ></td>
-                    <td class="gift-name"><span >{{getGiftInfo(triggerItem.keywords)?.name}}</span></td>
-                    <td class="action-name"><span >{{ getGiftAction(triggerItem.action) }}</span></td>
-                    <td class="player-name"><span >{{ triggerItem.playerName }}</span></td>
+                <tr v-for="triggerItem in current?.actions" class="trigger-item row ai-c jc-c">
+                    <td class="gift-image row ai-c jc-c"><img :src="getGiftInfo(triggerItem.keywords)?.imgUrl" alt=""  ></td>
+                    <td class="gift-name row ai-c jc-c"><span >{{getGiftInfo(triggerItem.keywords)?.name}}</span></td>
+                    <td class="action-name row ai-c jc-c"><span >{{ getGiftAction(triggerItem.action) }}</span></td>
+                    <td class="player-name row ai-c jc-c"><span >{{ triggerItem.playerName }}</span></td>
                 </tr>
             </tbody>
         </table>
@@ -80,7 +80,7 @@ div[TriggerWindow]{
     }
     .trigger-item{
         margin: 5px 0;
-        
+        font-size: 20px;
     }
     tr{
         display: flex;
@@ -107,7 +107,7 @@ div[TriggerWindow]{
         }
         &.player-name{
             flex: 0.5;
-            color: red;
+            color: aqua;
         }
     }
 }

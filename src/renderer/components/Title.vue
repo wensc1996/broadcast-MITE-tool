@@ -185,7 +185,7 @@ div[Title] {
     }
 
     .window-action {
-        background-color: black;
+        background-color: rgba(0,0,0,0.5);
         color: #fff;
 
         .window-action-item {
