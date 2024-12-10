@@ -56,7 +56,7 @@
                         }" 
                         >
                         <div class="row ai-c flex1">
-                            <el-input v-model="trigger.playerNameTemp" class="suffix-button" @blur="confirmGiftPlayerName(trigger)" placeholder='可以使用"@a"表示全部，"wensc,lucy"表示wensc和lucy，"@a-wensc,lucy"表示除了wensc,lucy之外的全部用户'</el-input>
+                            <el-input v-model="trigger.playerNameTemp" :disabled="trigger.action == 'random'" class="suffix-button" @blur="confirmGiftPlayerName(trigger)" placeholder='可以使用"@a"表示全部，"wensc,lucy"表示wensc和lucy，"@a-wensc,lucy"表示除了wensc,lucy之外的全部用户'></el-input>
                             <el-button type="danger" @click.prevent="removeDomain(trigger)">删除</el-button>
                         </div>
                     </el-form-item>
@@ -83,7 +83,7 @@
                                     </div>
                                 </template>
                             </el-select-v2>
-                            <el-select v-model="trigger.action" placeholder="执行" size="large" >
+                            <el-select v-model="trigger.action" placeholder="执行" size="large" @change="handleRandom(trigger)">
                                 <el-option v-for="item in miteInteractionStore.getCurrentActionOptions()" :key="item.value" :label="item.label" :value="item.value" />
                             </el-select>
                         </div>
@@ -113,6 +113,12 @@ import { getGiftListApi } from '../../api/commonApi';
 const miteInteractionStore = useMITEInteractionStore()
 const formRef = ref<FormInstance>();
 
+const handleRandom = (trigger:  any) => {
+    if(trigger.action == 'random') {
+        trigger.playerNameTemp = '@a',
+        trigger.playerName = '@a'
+    }
+}
 // const channel = new BroadcastChannel('windowSync');
 // miteInteractionStore.$subscribe((mutation, state) => {
 //     console.log(state)

@@ -3,7 +3,7 @@
         <div class="dy-form">
             <div>
                 <!-- <el-button @click="testOpen">打开 </el-button> -->
-                <!-- <el-button @click="test">测试</el-button> -->
+               <!-- <el-button @click="test">测试</el-button>  -->
                 <div class="dy-title">直播间信息</div>
                 <div class="dy-room-box" :class="{
                     error: broadcastRoomMessage.rnFlag,
@@ -206,7 +206,7 @@ const test = () => {
         totalUserCount: 1,
         rank: [],
         gift: {
-            count: 20,
+            count: 100,
             name: '小心心',
             url: '',
             desc: '',
@@ -237,7 +237,7 @@ const test = () => {
         totalUserCount: 1,
         rank: [],
         gift: {
-            count: 20,
+            count: 100,
             name: '小心心',
             url: '',
             desc: '',
@@ -260,8 +260,8 @@ function handleChat(data: Mess) {
     let encryptMessage = {
         playerName: miteInteractionStore.playerNameConfirm ?? '@a',
         type: data.type,
-        nickname: data.nickname,
-        content: data.content,
+        nickname: data.nickname.replace(/[()（）]/g, ''),
+        content: data.content.replace(/[()（）]/g, ''),
         action: 'comment',
         plaftform: '抖音',
         count: 0
@@ -295,7 +295,11 @@ function handleChat(data: Mess) {
                 let beforeCount = beforeUser.get(data.gift.name);
                 if (beforeCount) {
                     if (data.gift.repeatEnd == 0) {
-                        encryptMessage.count = data.gift.count - beforeCount
+                        if(data.gift.count > beforeCount){
+                            encryptMessage.count = data.gift.count - beforeCount
+                        }  else {
+                            encryptMessage.count = data.gift.count
+                        }
                         beforeUser.set(data.gift.name, data.gift.count)
                     } else {
                         // 标志结束，删除当前礼物信息

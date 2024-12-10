@@ -10,6 +10,10 @@ const triggerActionOptions = [
 ]
 const modActions = [
     {
+        value: "random",
+        label: "随机盲盒",
+    },
+    {
         value: "spawn:51",
         label: "生成骷髅",
     },
