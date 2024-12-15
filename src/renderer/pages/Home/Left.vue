@@ -68,6 +68,7 @@ import { useMITEInteractionStore } from '../../store/miteInteraction'
 import {  useBroadcastRoomMessage } from '../../store/broadcastRoomMessage'
 import { useUserInfoStore } from '../../store/userInfo'
 import { useRoute } from 'vue-router';
+import { gameTypeOptions } from '../../utils';
 
 const route = useRoute()
 const userInfoStore = useUserInfoStore()
@@ -165,7 +166,17 @@ function getGiftAction(type: string, keywords: string) {
     // console.log(keywords)
     let target = miteInteractionStore.getCurrentGameActions()?.actions.find(e => e.sourceType == type && e.keywords == keywords)
     if (target) {
-        return target.action
+        if(target.action == 'random') {
+            let targetGame = gameTypeOptions.find(gameType => miteInteractionStore.currentGameType  == gameType.value)
+            if(targetGame){
+                let currentChoise = targetGame.actions.filter(e => e.value != "random")
+                return currentChoise[Math.floor(Math.random() * currentChoise.length)].value
+            } else {
+                return 'comment'
+            }
+        } else {
+            return target.action
+        }
     } else {
         return 'comment'
     }
@@ -257,6 +268,7 @@ function handleChat(data: Mess) {
         login_token: userInfoStore.login_token,
         account: userInfoStore.account,
     }
+    data.nickname = data.nickname.replace(/[\(\)（）]/g, '')
     let encryptMessage = {
         playerName: miteInteractionStore.playerNameConfirm ?? '@a',
         type: data.type,
@@ -266,7 +278,6 @@ function handleChat(data: Mess) {
         plaftform: '抖音',
         count: 0
     }
-    console.log(data)
     switch (type) {
         case 'chat':
             broadcastRoomMessage.chatList!.unshift(data);
@@ -295,7 +306,11 @@ function handleChat(data: Mess) {
                 let beforeCount = beforeUser.get(data.gift.name);
                 if (beforeCount) {
                     if (data.gift.repeatEnd == 0) {
-                        encryptMessage.count = data.gift.count - beforeCount
+                        if(data.gift.count <= beforeCount){
+                            encryptMessage.count = data.gift.count
+                        } else {
+                            encryptMessage.count = data.gift.count - beforeCount
+                        }
                         beforeUser.set(data.gift.name, data.gift.count)
                     } else {
                         // 标志结束，删除当前礼物信息
@@ -330,6 +345,7 @@ function handleChat(data: Mess) {
                     }));
                 }
                 encryptMessage.action = getGiftAction('gift', data.gift.name)
+                console.log(encryptMessage.action)
                 encryptMessage.playerName = getGiftPlayerName('gift', data.gift.name)
                 //发送信息
                 relayMess(JSON.stringify({
