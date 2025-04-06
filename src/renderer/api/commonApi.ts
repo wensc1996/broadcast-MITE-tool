@@ -94,6 +94,13 @@ export function getGiftListApi(roomId: number){
   );
 }
 
+export function getAudianceListApi(roomId: string){
+  return request(
+    "get",
+    (process.env.NODE_ENV === 'development' ?  '/dy' :  'https://live.douyin.com') + `/webcast/ranklist/audience/?aid=6383&app_name=douyin_web&live_id=1&device_platform=web&language=zh-CN&enter_from=web_live&cookie_enabled=true&screen_width=2560&screen_height=1440&browser_language=zh-CN&browser_platform=Win32&browser_name=Edge&browser_version=135.0.0.0&webcast_sdk_version=2450&room_id=${roomId}&anchor_id=60241003767&sec_anchor_id=MS4wLjABAAAAigD3FYb1hZWuz_rrD1V25V2hlpCkO3NtT7GDMJlwvkI&rank_type=30&msToken=4X6Pf0Jqy-XldJJrcsLZqgTypH_s0ERZm_BB84fjucmhivJSLOlQtUfnd5RG8AU2W8zdCfAc5yCrLetEmBLwSPD2OqC90t8fEpMgO0eSomlUePnb8fH6OvmWm_-fbOVmCKHoI6OFqiJw1mAmTgaunOMheTpKwChmmmTet6TY3fLG&a_bogus=mj4jDztydq5fFdKS8ciJtIeUGXglrPuytliORE2ueOu7GqzaISPCqOc2GoLOfYERRupwwHA7vdU%2FYDxb%2FoXz11Hpomkvuq0WczAcIhfL0qiIT0XpLrR2CwsqtJtTWQkEYQofJI4l6tma2D%2F4DZriUB5y7ApJsYkpKHaSdrWaE9tkgFT9PqqKuNSdYhexU7xt`,
+  );
+}
+
 
 
 export function request(method = "post", url = "", data = {}, headers = {}) {

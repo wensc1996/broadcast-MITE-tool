@@ -61,14 +61,15 @@
 
 <script setup lang="ts">
 import { DyClient, handleMessage } from '../../utils/client';
-import { getRoomInfoApi } from '../../api/commonApi';
-import { ref } from 'vue';
+import { getAudianceListApi, getRoomInfoApi } from '../../api/commonApi';
+import { reactive, ref } from 'vue';
 import { encrypt } from '../../utils/crypto';
 import { useMITEInteractionStore } from '../../store/miteInteraction'
 import {  useBroadcastRoomMessage } from '../../store/broadcastRoomMessage'
 import { useUserInfoStore } from '../../store/userInfo'
 import { useRoute } from 'vue-router';
 import { gameTypeOptions } from '../../utils';
+import { useLivePlayers } from '../../store/livePlayers'
 
 const route = useRoute()
 const userInfoStore = useUserInfoStore()
@@ -76,6 +77,8 @@ const userInfoStore = useUserInfoStore()
 const miteInteractionStore = useMITEInteractionStore()
 
 const broadcastRoomMessage = useBroadcastRoomMessage()
+
+const livePlayers = useLivePlayers()
 
 const openChatListWindow = () => {
     broadcastRoomMessage.isOpenChatListWindow = !broadcastRoomMessage.isOpenChatListWindow
@@ -94,6 +97,12 @@ broadcastRoomMessage.$subscribe((mutation, state) => {
     });
 })
 
+livePlayers.$subscribe((mutation, state) => {
+    channel.postMessage({
+        type: 'update-live-players',
+        data: { state: JSON.stringify(state) }
+    });
+})
 
 
 
@@ -133,7 +142,7 @@ function gotoConnect() {
                 });
     }, 2000);
 }
-
+const roomIdLocal = ref<string>('')
 /**
  * 链接弹幕
  * @param roomId
@@ -141,6 +150,7 @@ function gotoConnect() {
  */
 function connection(roomId: string, uniqueId: string) {
     let sign = window.getSign(roomId, uniqueId)['X-Bogus'];
+    roomIdLocal.value = roomId;
     let now = Date.now();
     let wsUrl = `wss://webcast3-ws-web-hl.douyin.com/webcast/im/push/v2/?app_name=douyin_web&version_code=180800&webcast_sdk_version=1.3.0&update_version_code=1.3.0&compress=gzip&internal_ext=internal_src:dim|wss_push_room_id:${roomId}|wss_push_did:${uniqueId}|fetch_time:${now}|seq:1|wss_info:0-${now}-0-0&cursor=t-${now}_r-1_d-1_u-1_h-1&host=https://live.douyin.com&aid=6383&live_id=1&did_rule=3&debug=false&maxCacheMessageNumber=20&endpoint=live_pc&support_wrds=1&im_path=/webcast/im/fetch/&user_unique_id=${uniqueId}&device_platform=web&cookie_enabled=true&screen_width=1920&screen_height=1080&browser_language=zh-CN&browser_platform=Win32&browser_name=Mozilla&browser_version=5.0%20(Windows%20NT%2010.0;%20Win64;%20x64)%20AppleWebKit/537.36%20(KHTML,%20like%20Gecko)%20Chrome/111.0.0.0%20Safari/537.36%20Edg/111.0.1661.62&browser_online=true&tz_name=Asia/Shanghai&identity=audience&room_id=${roomId}&heartbeatDuration=0&signature=${sign}`;
     // 服务地址 发送
@@ -161,6 +171,27 @@ function connection(roomId: string, uniqueId: string) {
         }
     };
 }
+
+function getAudianceList() {
+    setInterval(() => {
+        if(roomIdLocal.value){
+            getAudianceListApi(roomIdLocal.value).then((res: any) => {
+                console.log(res);
+                livePlayers.playerList = res.data.ranks
+            });
+        }
+    }, 10000)
+}
+getAudianceList()
+
+function getCurrentHotMessage() {
+    setInterval(() => {
+        if(livePlayers.hotMessageList.length) {
+            Object.assign(livePlayers.currentActivePlayer, livePlayers.hotMessageList.shift())
+        }
+    }, 1000)
+}
+getCurrentHotMessage()
 
 function getGiftAction(type: string, keywords: string) {
     // console.log(keywords)
@@ -217,7 +248,7 @@ const test = () => {
         totalUserCount: 1,
         rank: [],
         gift: {
-            count: 100,
+            count: 10,
             name: '小心心',
             url: '',
             desc: '',
@@ -294,9 +325,11 @@ function handleChat(data: Mess) {
             }
             break;
         case 'member':
+            addHotMessage(data)
             broadcastRoomMessage.memberCount = data.memberCount;
             break;
         case 'like':
+            addHotMessage(data)
             broadcastRoomMessage.likeCount = data.likeCount;
             break;
         case 'gift':
@@ -345,7 +378,6 @@ function handleChat(data: Mess) {
                     }));
                 }
                 encryptMessage.action = getGiftAction('gift', data.gift.name)
-                console.log(encryptMessage.action)
                 encryptMessage.playerName = getGiftPlayerName('gift', data.gift.name)
                 //发送信息
                 relayMess(JSON.stringify({
@@ -355,6 +387,7 @@ function handleChat(data: Mess) {
             }
             break;
         case 'social':
+            addHotMessage(data)
             broadcastRoomMessage.followCount = data.followCount;
             break;
         case 'room':
@@ -364,6 +397,10 @@ function handleChat(data: Mess) {
             broadcastRoomMessage.rankList!.push(...data.rank);
             break;
     }
+}
+
+function addHotMessage(data: Mess) {
+    livePlayers.hotMessageList!.push(data);
 }
 
 /**

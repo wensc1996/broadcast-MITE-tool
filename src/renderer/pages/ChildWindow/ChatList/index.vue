@@ -9,6 +9,29 @@
                     <span class="mess-h-tool-item mess-h-y" v-if="broadcastRoomMessage.connectCode === 100"></span>
                     <span class="mess-h-tool-item mess-h-g" v-if="broadcastRoomMessage.connectCode === 200"></span>
                 </div>
+                <div class="mess-h-t">观众</div>
+            </div>
+            <div class="message-box-content selectable">
+                <div class="message-content-item" v-if="livePlayers.currentActivePlayer.nickname" style="border-bottom: 1px dashed #eee;">
+                    <span class="nickname fs-0">[{{ livePlayers.currentActivePlayer.nickname }}]：</span>
+                    <span class="gift ">
+                        <span class="chat">{{ livePlayers.currentActivePlayer.content }}</span>
+                    </span>
+                </div>
+                <div v-for="item in livePlayers.playerList" class="message-content-item row ai-c">
+                    <span class="nickname fs-0">{{ item.user.nickname }}</span>
+                    <img v-for="img in item.user.badge_image_list_v2.filter(p => p.image_type != 7)" 
+                        :src="img.url_list[0]" alt="" :height="14" style="margin:0 2px;">
+                </div>
+            </div>
+        </div>
+        <div class="mess-box">
+            <div class="mess-h">
+                <div class="mess-h-tool">
+                    <span class="mess-h-tool-item mess-h-r" v-if="broadcastRoomMessage.connectCode === 400"></span>
+                    <span class="mess-h-tool-item mess-h-y" v-if="broadcastRoomMessage.connectCode === 100"></span>
+                    <span class="mess-h-tool-item mess-h-g" v-if="broadcastRoomMessage.connectCode === 200"></span>
+                </div>
                 <div class="mess-h-t">礼物消息</div>
             </div>
             <div class="message-box-content selectable">
@@ -58,16 +81,25 @@
 </template>
 
 <script setup lang="ts">
+import { useLivePlayers } from '../../../store/livePlayers'
 import { useBroadcastRoomMessage } from '../../../store/broadcastRoomMessage'
 import { useSettingsHikeStore } from '../../../store/settingsHike'
 import { useRoute } from 'vue-router';
+import { computed } from 'vue';
 const broadcastRoomMessage = useBroadcastRoomMessage()
 const route = useRoute()
 const channel = new BroadcastChannel('windowSync');
+const livePlayers = useLivePlayers()
 channel.addEventListener('message', (event) => {
     if (event.data.type === 'update-room-message') {
-        console.log(event.data.data.state)
         broadcastRoomMessage.$patch(JSON.parse(event.data.data.state))
+        // Object.assign(broadcastRoomMessage.$state,  JSON.parse(event.data.data.state))
+    }
+});
+
+channel.addEventListener('message', (event) => {
+    if (event.data.type === 'update-live-players') {
+        livePlayers.$patch(JSON.parse(event.data.data.state))
         // Object.assign(broadcastRoomMessage.$state,  JSON.parse(event.data.data.state))
     }
 });

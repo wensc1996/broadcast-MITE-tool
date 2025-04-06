@@ -142,7 +142,6 @@ const getGiftList  = () => {
                 })
             });
         }
-        console.log(res)
     })
 }
 getGiftList()

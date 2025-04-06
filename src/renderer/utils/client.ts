@@ -204,6 +204,7 @@ interface RankItem {
  */
 export const handleMessage = function (message: proto.Message) {
   let method = message.getMethod();
+  
   let data: any;
   let chat: Mess = {
     id: 0,
@@ -288,5 +289,6 @@ export const handleMessage = function (message: proto.Message) {
       break;
   }
   chat.id = data?.getCommon().getMsgid();
+  
   return chat;
 };
