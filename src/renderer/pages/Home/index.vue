@@ -17,10 +17,10 @@
         </div>
         <el-divider/>
         <div class="main row jc-sb">
-            <div class="left flex1">
+            <div class="left flex1 fs-0">
                 <MITEInteraction></MITEInteraction>
             </div>
-            <div class="right flex1">
+            <div class="right flex1 fs-0">
                 <Left></Left>
                 <Right></Right>
             </div>

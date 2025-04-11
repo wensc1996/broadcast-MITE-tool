@@ -60,32 +60,65 @@
                             <el-button type="danger" @click.prevent="removeDomain(trigger)">删除</el-button>
                         </div>
                     </el-form-item>
-                    <el-form-item  :label="'触发器' + (index + 1)" 
+                    <el-form-item  
+                        :label="'触发器' + (index + 1)" 
                         :prop="'trigger.' + index + '.value'" 
                         :rules="{
                             required: true,
                             trigger: 'change',
                             validator: validatePass,
                         }">
-                        <div class="row ai-c flex1 jc-sb">
-                            <el-select v-model="trigger.sourceType" placeholder="来源类别" size="large" >
-                                <el-option v-for="item in triggerTypeOptions" :disabled="item.disabled"
-                                    :key="item.value" :label="item.label" :value="item.value" />
-                            </el-select>
-                            <!-- <el-input v-model="trigger.keywords" placeholder="关键字" style="min-width: 100px" /> -->
-                            <el-select-v2 v-model="trigger.keywords" placeholder="关键字" size="default" filterable :options="miteInteractionStore.giftOptions" :props="{
-                                label: 'name',
-                                value: 'name'
-                            }">
-                                <template #default="{item}">
-                                    <div class="col">
-                                        <div>{{ item.name }}-{{item.diamond_count}}</div>
+                        <div class="col flex1">
+                            <div class="row ai-c flex1 jc-sb">
+                                <el-select v-model="trigger.type" placeholder="类型" size="large"  @change="handleChangeGroupType">
+                                    <el-option v-for="item in groupTypeOptions" :disabled="item.disabled"
+                                        :key="item.value" :label="item.label" :value="item.value" />
+                                </el-select>
+                                <el-select-v2 v-model="trigger.keywords" placeholder="关键字" size="default" filterable 
+                                    :options="miteInteractionStore.giftOptions" 
+                                    :props="{
+                                        label: 'name',
+                                        value: 'name'
+                                    }">
+                                    <template #default="{item}">
+                                        <div class="col">
+                                            <div>{{ item.name }}-{{item.diamond_count}}</div>
+                                        </div>
+                                    </template>
+                                </el-select-v2>
+                                <!-- <el-select v-model="trigger.sourceType" placeholder="来源类别" size="large" >
+                                    <el-option v-for="item in triggerTypeOptions" :disabled="item.disabled"
+                                        :key="item.value" :label="item.label" :value="item.value" />
+                                </el-select> -->
+                            </div>
+                            <div class="row ai-c flex1 jc-sb" style="margin-top: 5px;">
+                                <template v-if="trigger.type == TriggerType.GAME">
+                                    <el-select v-model="trigger.action" placeholder="执行" size="large" @change="handleRandom(trigger)">
+                                        <el-option v-for="item in miteInteractionStore.getCurrentActionOptions()" :key="item.value" :label="item.label" :value="item.value" />
+                                    </el-select>
+                                </template>
+                                <template v-else>
+                                    <div class="row" style="margin-right: 10px;">
+                                        <span  class="fs-0">盲盒</span>
+                                        <el-switch v-model="trigger.timeIsRandom"></el-switch>
+                                    </div>
+                                    <div class="flex1 row ai-c" v-if="!trigger.timeIsRandom">
+                                        <el-input-number v-model="trigger.timeValue" placeholder="正数为加，负数为减" :step="1" step-strictly class="flex1">
+                                            
+                                        </el-input-number>
+                                        <el-select v-model="trigger.timeUnit" placeholder="单位" style="width: 80px;">
+                                            <el-option v-for="item in timeUnitOptions" :disabled="item.disabled"
+                                                :key="item.value" :label="item.label" :value="item.value" />
+                                        </el-select>
+                                    </div>
+                                    <div class="flex1 row ai-c" v-else>
+                                        <el-input-number v-model="trigger.timeRandomMin" placeholder="最小值，正数为加，负数为减" :step="1" step-strictly class="flex1"></el-input-number>
+                                        <span style="margin:0 5px">秒</span>
+                                        <el-input-number v-model="trigger.timeRandomMax" placeholder="最大值，正数为加，负数为减" :step="1" step-strictly class="flex1"></el-input-number>
+                                        <span style="margin:0 5px">秒</span>
                                     </div>
                                 </template>
-                            </el-select-v2>
-                            <el-select v-model="trigger.action" placeholder="执行" size="large" @change="handleRandom(trigger)">
-                                <el-option v-for="item in miteInteractionStore.getCurrentActionOptions()" :key="item.value" :label="item.label" :value="item.value" />
-                            </el-select>
+                            </div>
                         </div>
                     </el-form-item>
                     <el-divider border-style="dotted"/>
@@ -101,13 +134,15 @@
 import { ElMessage, FormInstance } from 'element-plus';
 import { provide, reactive, ref } from 'vue';
 import {
-    triggerActionOptions,
-    triggerTypeOptions,
     gameTypeOptions,
     CONNECT_STATUS,
+    groupTypeOptions,
+    timeUnitOptions
 } from "../../utils/index";
 import { useMITEInteractionStore } from '../../store/miteInteraction'
 import { getGiftListApi } from '../../api/commonApi';
+import { TimeUnit, TriggerType } from '../../typings/types';
+import { time } from 'console';
 
 
 const miteInteractionStore = useMITEInteractionStore()
@@ -118,6 +153,9 @@ const handleRandom = (trigger:  any) => {
         trigger.playerNameTemp = '@a',
         trigger.playerName = '@a'
     }
+}
+const handleChangeGroupType = () => {
+    formRef.value?.clearValidate()
 }
 // const channel = new BroadcastChannel('windowSync');
 // miteInteractionStore.$subscribe((mutation, state) => {
@@ -132,8 +170,8 @@ const getGiftList  = () => {
     getGiftListApi(627454899625).then((res: any) => {
         if(res.status_code ==  0){
             miteInteractionStore.giftOptions = []
-            res.data.pages.forEach(page => {
-                page.gifts.forEach((giftItem) => {
+            res.data.pages.forEach((page:any) => {
+                page.gifts.forEach((giftItem: any) => {
                     miteInteractionStore.giftOptions.push({
                         name: giftItem.name,
                         diamond_count: giftItem.diamond_count,
@@ -184,25 +222,34 @@ const removeDomain = (item: any) => {
 
 const addDomain = () => {
     miteInteractionStore.getCurrentGameActions()?.actions.push({
+        type: TriggerType.GAME,
         key: Date.now()+String(Math.round(Math.random() * 10000)),
         sourceType: "gift",
         keywords: "",
         action: "",
         playerNameTemp: miteInteractionStore.playerNameConfirm,
-        playerName: miteInteractionStore.playerNameConfirm
+        playerName: miteInteractionStore.playerNameConfirm,
+        timeValue: 0,
+        timeIsRandom:false,
+        timeRandomMin: 0,
+        timeRandomMax: 0,
+        timeUnit: TimeUnit.SECONDS
     });
 };
 
 const validatePass = (rule: any, value: any, callback: any) => {
     console.log(rule)
     let current = miteInteractionStore.getCurrentGameActions()?.actions[Number(rule.field.split(".")[1])];
+    if(current?.type == TriggerType.GAME){
+        if (current?.action === "") {
+            callback(new Error("请选择操作"));
+        }
+    }
     if (current?.sourceType === "") {
         callback(new Error("请选择来源类别"));
     } else if (current?.keywords === "") {
         callback(new Error("请输入关键字"));
-    } else if (current?.action === "") {
-        callback(new Error("请选择操作"));
-    } else if(current?.playerNameTemp === ""){
+    }  else if(current?.playerNameTemp === ""){
         callback(new Error("请输入接收玩家名称"));
     } else {
         callback();
@@ -216,7 +263,7 @@ const confirmPlayerName = () => {
     }
 };
 
-const confirmGiftPlayerName = (trigger) => {
+const confirmGiftPlayerName = (trigger: any) => {
     if(trigger.playerName != trigger.playerNameTemp) {
         trigger.playerName = trigger.playerNameTemp;
         ElMessage.success("修改成功");

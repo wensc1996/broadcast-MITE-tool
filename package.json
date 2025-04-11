@@ -1,6 +1,6 @@
 {
   "name": "mite-broadcast-tool",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "MITE-直播互动工具",
   "main": "main/main.js",
   "scripts": {
@@ -28,7 +28,7 @@
     "chokidar": "^3.5.3",
     "crypto-js": "^4.2.0",
     "electron": "^32.1.2",
-    "electron-builder": "^25.0.5",
+    "electron-builder": "latest",
     "save": "^2.9.0",
     "typescript": "^5.2.2",
     "unplugin-auto-import": "^0.18.3",

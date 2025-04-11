@@ -12,13 +12,8 @@
                 <div class="mess-h-t">观众</div>
             </div>
             <div class="message-box-content selectable">
-                <div class="message-content-item" v-if="livePlayers.currentActivePlayer.nickname" style="border-bottom: 1px dashed #eee;">
-                    <span class="nickname fs-0">[{{ livePlayers.currentActivePlayer.nickname }}]：</span>
-                    <span class="gift ">
-                        <span class="chat">{{ livePlayers.currentActivePlayer.content }}</span>
-                    </span>
-                </div>
                 <div v-for="item in livePlayers.playerList" class="message-content-item row ai-c">
+                    <img :src="item.user.avatar_thumb.url_list[0]" alt="" height="32" style="border-radius: 50%;margin-right: 5px;">
                     <span class="nickname fs-0">{{ item.user.nickname }}</span>
                     <img v-for="img in item.user.badge_image_list_v2.filter(p => p.image_type != 7)" 
                         :src="img.url_list[0]" alt="" :height="14" style="margin:0 2px;">
@@ -61,6 +56,12 @@
                 <div class="mess-h-t">弹幕消息</div>
             </div>
             <div class="message-box-content selectable">
+                <div class="message-content-item" v-if="livePlayers.currentActivePlayer.nickname" style="border-bottom: 1px dashed #eee;">
+                    <span class="nickname fs-0">[{{ livePlayers.currentActivePlayer.nickname }}]：</span>
+                    <span class="gift ">
+                        <span class="chat">{{ livePlayers.currentActivePlayer.content }}</span>
+                    </span>
+                </div>
                 <div v-for="item in broadcastRoomMessage.chatList" class="message-content-item">
                     <span class="nickname fs-0">[{{ item.nickname }}]：</span>
                     <span class="gift ">

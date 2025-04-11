@@ -1,7 +1,7 @@
 <template>
     <div Child>
         <div class="view col overflow-y-h unselectable">
-            <Title :windowActions="windowActions" :title="route.meta.title as string"></Title>
+            <Title :windowActions="windowActions" title=""></Title>
             <div class="flex1 content overflow-y" :style="{
                 background: positiveChangeBackground()
             }">

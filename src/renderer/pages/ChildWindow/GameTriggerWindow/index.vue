@@ -5,19 +5,52 @@
         <table>
             <thead>
                 <tr>
-                    <th class="gift-image">礼物</th>
-                    <th class="gift-name">名称</th>
-                    <th class="action-name">执行</th>
-                    <th class="player-name">玩家</th>
+                    <!-- <th class="gift-image">礼物</th> -->
+                    <!-- <th class="gift-name">名称</th> -->
+                    <!-- <th class="action-name">执行</th> -->
+                    <!-- <th class="player-name">玩家</th> -->
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="triggerItem in current?.actions" class="trigger-item row ai-c jc-c">
-                    <td class="gift-image row ai-c jc-c"><img :src="getGiftInfo(triggerItem.keywords)?.imgUrl" alt=""  ></td>
-                    <td class="gift-name row ai-c jc-c"><span >{{getGiftInfo(triggerItem.keywords)?.name}}</span></td>
-                    <td class="action-name row ai-c jc-c"><span >{{ getGiftAction(triggerItem.action) }}</span></td>
-                    <td class="player-name row ai-c jc-c"><span >{{ triggerItem.playerName }}</span></td>
-                </tr>
+                <template v-if="gameTriggers?.length">
+                    <div class="row ai-c jc-sb">
+                        <span class="fs-0">游戏</span>
+                        <div class="row ai-c">
+                            <span class="fs-0" style="margin-right: 5px;">隐藏</span>
+                            <el-switch v-model="isShowGameTriggers"></el-switch>
+                        </div>
+                    </div>
+                    <template v-if="!isShowGameTriggers">
+                        <tr v-for="triggerItem in gameTriggers" class="trigger-item row ai-c jc-c">
+                            <td class="gift-image row ai-c jc-c"><img :src="getGiftInfo(triggerItem.keywords)?.imgUrl" alt=""  ></td>
+                            <!-- <td class="gift-name row ai-c jc-c"><span >{{getGiftInfo(triggerItem.keywords)?.name}}</span></td> -->
+                            <td class="action-name row ai-c jc-c"><span >{{ getGiftAction(triggerItem) }}</span></td>
+                            <td class="player-name row ai-c jc-c"><span >{{ triggerItem.playerName }}</span></td>
+                        </tr>
+                    </template>
+                </template>
+                <template v-if="timeTriggers?.length">
+                    
+                    <div class="row ai-c jc-sb">
+                        <span class="fs-0">加班</span>
+                        <div class="row ai-c">
+                            <span class="fs-0" style="margin-right: 5px;">隐藏</span>
+                            <el-switch v-model="isShowTimeTriggers"></el-switch>
+                        </div>
+                    </div>
+                    
+                    <template v-if="!isShowTimeTriggers">
+                        <div class="col jc-c ai-c" style="font-size: 24px;">
+                            <div>剩余加班时间</div>
+                            <div>{{ formatResetTime(miteInteractionStore.resetTime) }}</div>
+                        </div>
+                        <tr v-for="triggerItem in timeTriggers" class="trigger-item row ai-c jc-c">
+                            <td class="gift-image row ai-c jc-c"><img :src="getGiftInfo(triggerItem.keywords)?.imgUrl" alt=""  ></td>
+                            <!-- <td class="gift-name row ai-c jc-c"><span >{{getGiftInfo(triggerItem.keywords)?.name}}</span></td> -->
+                            <td class="action-name row ai-c jc-c"><span >{{ getGiftAction(triggerItem) }}</span></td>
+                        </tr>
+                    </template>
+                </template>
             </tbody>
         </table>
         <!-- <div v-for="triggerItem in current?.actions" class="row ai-c trigger-item">
@@ -32,24 +65,47 @@
 import { useRoute } from 'vue-router';
 import { useMITEInteractionStore } from '../../../store/miteInteraction';
 import { useSettingsHikeStore } from '../../../store/settingsHike';
-import { gameTypeOptions } from '../../../utils';
+import { gameTypeOptions, timeUnitOptions, formatResetTime } from '../../../utils';
+import { TriggerType } from '../../../typings/types';
+import { computed, ref, watch } from 'vue';
 
 const route = useRoute()
 const miteInteractionStore = useMITEInteractionStore()
 let current = miteInteractionStore.getCurrentGameActions()
+
+const channel = new BroadcastChannel('windowSync');
+channel.addEventListener('message', (event) => {
+    if (event.data.type === 'update-trigger-message') {
+        miteInteractionStore.resetTime = event.data.data.state
+        // Object.assign(broadcastRoomMessage.$state,  JSON.parse(event.data.data.state))
+    }
+});
+
 const getGiftInfo = (keywords: string) => {
     let target =  miteInteractionStore.giftOptions.find(e => e.name == keywords)
     if(target) {
         return target
     }
 }
-const getGiftAction = (action: string) => {
-    let targetGame = gameTypeOptions.find(gameType => miteInteractionStore.currentGameType  == gameType.value)
-    if(targetGame){
-         let targetAction = targetGame.actions.find(actionItem => actionItem.value == action)
-         if(targetAction){
-            return targetAction.label
-         }
+const gameTriggers = computed(()  => {
+    return current?.actions.filter(e => e.type == TriggerType.GAME)
+})
+const timeTriggers = computed(()  => {
+    return current?.actions.filter(e => e.type == TriggerType.TIME)
+})
+const  isShowGameTriggers = ref(false)
+const  isShowTimeTriggers = ref(false)
+const getGiftAction = (triggerItem: any) => {   
+    if(triggerItem.type == TriggerType.GAME){
+        let targetGame = gameTypeOptions.find(gameType => miteInteractionStore.currentGameType  == gameType.value)
+        if(targetGame){
+            let targetAction = targetGame.actions.find(actionItem => actionItem.value == triggerItem.action)
+            if(targetAction){
+                return targetAction.label
+            }
+        }
+    } else {
+        return triggerItem.timeIsRandom ? `加班盲盒${triggerItem.timeRandomMin}S~${triggerItem.timeRandomMax}S` : (triggerItem.timeValue > 0 ? '+' : '') +triggerItem.timeValue + timeUnitOptions.find(e => e.value == triggerItem.timeUnit)?.label
     }
 }
 const settingsHikeStore = useSettingsHikeStore()

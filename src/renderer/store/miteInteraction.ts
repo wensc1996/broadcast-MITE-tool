@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { CONNECT_STATUS, gameTypeOptions } from "../utils";
+import { TimeUnit, TriggerType } from "../typings/types";
 
 export const useMITEInteractionStore = defineStore('miteInteraction', {
     state: () => ({
@@ -10,19 +11,26 @@ export const useMITEInteractionStore = defineStore('miteInteraction', {
         playerName: "",
         playerNameConfirm: "",
         currentGameType: gameTypeOptions[0].value,
-        giftOptions: [],
+        giftOptions: [] as Array<any>,
         isOpenTriggerWindow: false,
+        resetTime: 0,
         gameWithActions: gameTypeOptions.map(e => {
             return {
                 gameType: e.value,
                 actions: [
                     {
-                        key: Date.now()+String(Math.round(Math.random() * 10000)),
+                        type: TriggerType.GAME,
+                        key: Date.now() + String(Math.round(Math.random() * 10000)),
                         sourceType: "gift",
                         keywords: "",
                         action: "",
                         playerNameTemp: '',
-                        playerName: ''
+                        playerName: '',
+                        timeValue: 0,
+                        timeIsRandom: false,
+                        timeRandomMin: 0,
+                        timeRandomMax: 0,
+                        timeUnit: TimeUnit.SECONDS,
                     },
                 ],
             }

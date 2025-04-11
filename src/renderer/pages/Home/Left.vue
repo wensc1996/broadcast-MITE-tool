@@ -14,6 +14,34 @@
                         :disabled="broadcastRoomMessage.connectCode == 200">连接</el-button>
                 </div>
             </div>
+            <div>
+                <div class="dy-title row jc-sb">
+                    <span>加班控制区</span>
+                    <span>{{ formatResetTime(miteInteractionStore.resetTime) }}</span>
+                </div>
+                <div>
+                    <div class="row ai-c" style="margin: 10px 0;">
+                        <span class="fs-0">修改时间：</span>
+                        <el-input v-model="miteInteractionStore.resetTime" :disabled="isBeginTimeCountdown"></el-input>
+                        <span class="fs-0"> 秒</span>
+                    </div>
+                    <el-button-group>
+                        <el-button type="primary" @click="beginTimeCountdown" :disabled="isBeginTimeCountdown">开始加班</el-button>
+                        <el-button type="warning" @click="pauseTimeCountdown" :disabled="!isBeginTimeCountdown">暂停加班</el-button>
+                        <el-popconfirm
+                            title="是否确认清除剩余时间？"
+                            placement="top-start"
+                            confirm-button-text="确定"
+                            cancel-button-text="取消"
+                            @confirm="resetTimeCountdown"
+                        >
+                            <template #reference>
+                                <el-button type="danger">重置加班</el-button>
+                            </template>
+                        </el-popconfirm>
+                    </el-button-group>
+                </div>
+            </div>
 
             <div class="dy-title row jc-sb">
                 <div class="row ai-c">
@@ -68,8 +96,9 @@ import { useMITEInteractionStore } from '../../store/miteInteraction'
 import {  useBroadcastRoomMessage } from '../../store/broadcastRoomMessage'
 import { useUserInfoStore } from '../../store/userInfo'
 import { useRoute } from 'vue-router';
-import { gameTypeOptions } from '../../utils';
+import { gameTypeOptions, formatResetTime } from '../../utils';
 import { useLivePlayers } from '../../store/livePlayers'
+import { TimeUnit, TriggerType } from '../../typings/types';
 
 const route = useRoute()
 const userInfoStore = useUserInfoStore()
@@ -96,6 +125,35 @@ broadcastRoomMessage.$subscribe((mutation, state) => {
         data: { state: JSON.stringify(state) }
     });
 })
+
+miteInteractionStore.$subscribe((mutation, state) => {
+    channel.postMessage({
+        type: 'update-trigger-message',
+        data: { state: state.resetTime}
+    });
+})
+let timer: any;
+const isBeginTimeCountdown = ref(false)
+
+const beginTimeCountdown = () => {
+    timer = setInterval(() => {
+        if(miteInteractionStore.resetTime  > 0){
+            miteInteractionStore.resetTime -= 1;
+        }
+    }, 1000)
+    isBeginTimeCountdown.value = true
+}
+const pauseTimeCountdown = () => {
+    if(timer){
+        clearInterval(timer)
+        timer = undefined
+    }
+    isBeginTimeCountdown.value = false
+}
+const resetTimeCountdown = () => {
+    miteInteractionStore.resetTime = 0;
+    pauseTimeCountdown();
+}
 
 livePlayers.$subscribe((mutation, state) => {
     channel.postMessage({
@@ -192,21 +250,35 @@ function getCurrentHotMessage() {
     }, 1000)
 }
 getCurrentHotMessage()
-
+/**
+ * 生成指定范围内的随机整数
+ * @param min 最小值（包含）
+ * @param max 最大值（包含）
+ * @returns 范围内的随机整数
+ */
+function getRandomInt(min: number, max: number): number {
+    min = Math.ceil(min);
+    max = Math.floor(max);
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+}
 function getGiftAction(type: string, keywords: string) {
     // console.log(keywords)
     let target = miteInteractionStore.getCurrentGameActions()?.actions.find(e => e.sourceType == type && e.keywords == keywords)
     if (target) {
-        if(target.action == 'random') {
-            let targetGame = gameTypeOptions.find(gameType => miteInteractionStore.currentGameType  == gameType.value)
-            if(targetGame){
-                let currentChoise = targetGame.actions.filter(e => e.value != "random")
-                return currentChoise[Math.floor(Math.random() * currentChoise.length)].value
+        if(target.type == TriggerType.GAME){
+            if(target.action == 'random') {
+                let targetGame = gameTypeOptions.find(gameType => miteInteractionStore.currentGameType  == gameType.value)
+                if(targetGame){
+                    let currentChoise = targetGame.actions.filter(e => e.value != "random")
+                    return currentChoise[Math.floor(Math.random() * currentChoise.length)].value
+                } else {
+                    return 'comment'
+                }
             } else {
-                return 'comment'
+                return target.action
             }
         } else {
-            return target.action
+            return 'comment'
         }
     } else {
         return 'comment'
@@ -279,7 +351,7 @@ const test = () => {
         totalUserCount: 1,
         rank: [],
         gift: {
-            count: 100,
+            count: 10,
             name: '小心心',
             url: '',
             desc: '',
@@ -369,6 +441,7 @@ function handleChat(data: Mess) {
                 }
             }
             if (encryptMessage.count > 0) {
+                
                 if (miteInteractionStore.isPushMessageToGame) {
                     encryptMessage.action = getGiftAction('comment', data.content)
                     //发送信息
@@ -379,6 +452,7 @@ function handleChat(data: Mess) {
                 }
                 encryptMessage.action = getGiftAction('gift', data.gift.name)
                 encryptMessage.playerName = getGiftPlayerName('gift', data.gift.name)
+                calcTime('gift', data.gift.name, encryptMessage.count)
                 //发送信息
                 relayMess(JSON.stringify({
                     ...sendParams,
@@ -396,6 +470,25 @@ function handleChat(data: Mess) {
             broadcastRoomMessage.rankList!.length = 0;
             broadcastRoomMessage.rankList!.push(...data.rank);
             break;
+    }
+}
+
+function calcTime(type: string, keywords: string, count: number){
+    
+    let target = miteInteractionStore.getCurrentGameActions()?.actions.find(e => e.sourceType == type && e.keywords == keywords)
+    if(target && target.type == TriggerType.TIME){
+        if(target?.timeIsRandom) {
+            let randomTime = 0
+            for (let index = 0; index < count; index++) {
+                randomTime += getRandomInt(target.timeRandomMin, target.timeRandomMax)
+            }
+            miteInteractionStore.resetTime += randomTime
+        } else {
+            miteInteractionStore.resetTime += (target.timeUnit == TimeUnit.SECONDS ? target.timeValue : target.timeUnit == TimeUnit.MINUTES ? target.timeValue * 60 : target.timeValue * 60 * 60) * count
+        }
+        if(miteInteractionStore.resetTime < 0) {
+            miteInteractionStore.resetTime = 0
+        }
     }
 }
 

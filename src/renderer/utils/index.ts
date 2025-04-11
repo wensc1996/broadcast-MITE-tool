@@ -1,3 +1,5 @@
+import { TimeUnit, TriggerType } from "../typings/types";
+
 const triggerActionOptions = [
     {
         value: "addRandomProperties",
@@ -15,47 +17,47 @@ const modActions = [
     },
     {
         value: "spawn:51",
-        label: "生成骷髅",
+        label: "骷髅",
     },
     {
         value: "spawn:54",
-        label: "生成僵尸",
+        label: "僵尸",
     },
     {
         value: "spawn:52",
-        label: "生成蜘蛛",
+        label: "蜘蛛",
     },
     {
         value: "spawn:50",
-        label: "生成苦力怕",
+        label: "苦力怕",
     },
     {
         value: "spawn:519",
-        label: "生成地狱苦力怕",
+        label: "地狱苦力怕",
     },
     {
         value: "spawn:523",
-        label: "生成亡灵",
+        label: "亡灵",
     },
     {
         value: "spawn:531",
-        label: "生成古尸",
+        label: "古尸",
     },
     {
         value: "spawn:532",
-        label: "生成古尸守卫",
+        label: "古尸守卫",
     },
     {
         value: "spawn:538",
-        label: "生成骷髅领主",
+        label: "骷髅领主",
     },
     {
         value: "spawn:539",
-        label: "生成远古骷髅领主",
+        label: "远古骷髅领主",
     },
     {
         value: "spawn:540",
-        label: "生成相位蜘蛛",
+        label: "相位蜘蛛",
     },
     {
         value: "addXp",
@@ -90,6 +92,36 @@ const triggerTypeOptions = [
       disabled: false,
     },
 ];
+const groupTypeOptions = [
+    {
+      value: TriggerType.GAME,
+      label: "游戏",
+      disabled: false,
+    },
+    {
+      value: TriggerType.TIME,
+      label: "加班",
+      disabled: false,
+    },
+];
+const timeUnitOptions = [
+    {
+      value: TimeUnit.SECONDS,
+      label: "秒",
+      disabled: false,
+    },
+    {
+      value: TimeUnit.MINUTES,
+      label: "分钟",
+      disabled: false,
+    },
+    {
+        value: TimeUnit.HOURS,
+        label: "时",
+        disabled: false,
+    },
+];
+
 const gameTypeOptions = [
     {
         value: "MITE-Legend",
@@ -101,31 +133,31 @@ const gameTypeOptions = [
         label: "MITE-极难重置",
         actions: [{
             value: "spawn:214",
-            label: "生成拖曳骷髅",
+            label: "拖曳骷髅",
         },{
             value: "spawn:213",
-            label: "生成集群蜘蛛",
+            label: "集群蜘蛛",
         },{
             value: "spawn:212",
-            label: "生成蛛后",
+            label: "蛛后",
         },{
             value: "spawn:211",
-            label: "生成国王蜘蛛",
+            label: "国王蜘蛛",
         },{
             value: "spawn:210",
-            label: "生成镜像骷髅",
+            label: "镜像骷髅",
         }, {
             value: "spawn:208",
-            label: "生成转移骷髅",
+            label: "转移骷髅",
         }, {
             value: "spawn:207",
-            label: "生成盗贼僵尸",
+            label: "盗贼僵尸",
         }, {
             value: "spawn:206",
-            label: "生成流浪女巫",
+            label: "流浪女巫",
         }, {
             value: "spawn:203",
-            label: "生成振金僵尸",
+            label: "振金僵尸",
         }].concat(modActions)
     },
     {
@@ -133,19 +165,19 @@ const gameTypeOptions = [
         label: "MITE-极难",
         actions: [{
             value: "spawn:210",
-            label: "生成镜像骷髅",
+            label: "镜像骷髅",
         }, {
             value: "spawn:208",
-            label: "生成转移骷髅",
+            label: "转移骷髅",
         }, {
             value: "spawn:207",
-            label: "生成盗贼僵尸",
+            label: "盗贼僵尸",
         }, {
             value: "spawn:206",
-            label: "生成流浪女巫",
+            label: "流浪女巫",
         }, {
             value: "spawn:203",
-            label: "生成振金僵尸",
+            label: "振金僵尸",
         }].concat(modActions)
     },
     {
@@ -153,16 +185,16 @@ const gameTypeOptions = [
         label: "MITE-娱乐P14",
         actions: [{
             value: "spawn:208",
-            label: "生成转移骷髅",
+            label: "转移骷髅",
         }, {
             value: "spawn:207",
-            label: "生成盗贼僵尸",
+            label: "盗贼僵尸",
         }, {
             value: "spawn:206",
-            label: "生成流浪女巫",
+            label: "流浪女巫",
         }, {
             value: "spawn:203",
-            label: "生成振金僵尸",
+            label: "振金僵尸",
         }].concat(modActions)
     },
     {
@@ -170,10 +202,10 @@ const gameTypeOptions = [
         label: "MITE-基础振金",
         actions: [{
             value: "spawn:206",
-            label: "生成流浪女巫",
+            label: "流浪女巫",
         }, {
             value: "spawn:203",
-            label: "生成振金僵尸",
+            label: "振金僵尸",
         }].concat(modActions)
     },
     {
@@ -191,6 +223,13 @@ const formatDate = (date: Date)  => {
    const second = ('0' + date.getSeconds()).slice(-2);
    return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
 }
+// 根据resetTime的时间秒数输出一个格式化的倒计时，输出格式为00:00:00
+const formatResetTime = (resetTime: number) => {
+    let hour = Math.floor(resetTime / 3600)
+    let minute = Math.floor((resetTime - hour * 3600) / 60)
+    let second = resetTime - hour * 3600 - minute * 60
+    return `${hour < 10 ? '0' + hour : hour}:${minute < 10 ? '0' + minute : minute}:${second < 10 ? '0' + second : second}`
+}
 enum CONNECT_STATUS{
     CLOSE,
     ERROR,
@@ -203,5 +242,8 @@ export{
     triggerTypeOptions,
     formatDate,
     gameTypeOptions,
-    CONNECT_STATUS
+    CONNECT_STATUS,
+    groupTypeOptions,
+    timeUnitOptions,
+    formatResetTime
 }

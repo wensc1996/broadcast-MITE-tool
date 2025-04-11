@@ -34,6 +34,8 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
       nodeIntegration: true,
       contextIsolation: true,
       webSecurity: false,
+      backgroundThrottling: false // 禁用后台节流
+
     },
     transparent: true,
     frame: false, // 无边框（可选，取决于你的需求）
