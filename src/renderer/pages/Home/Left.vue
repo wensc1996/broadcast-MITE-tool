@@ -25,6 +25,11 @@
                         <el-input v-model="miteInteractionStore.resetTime" :disabled="isBeginTimeCountdown"></el-input>
                         <span class="fs-0"> 秒</span>
                     </div>
+                    <div class="time-message-box">
+                        <div v-for="message in miteInteractionStore.workTimeMessageList">
+                            {{ message }}
+                        </div>
+                    </div>
                     <el-button-group>
                         <el-button type="primary" @click="beginTimeCountdown" :disabled="isBeginTimeCountdown">开始加班</el-button>
                         <el-button type="warning" @click="pauseTimeCountdown" :disabled="!isBeginTimeCountdown">暂停加班</el-button>
@@ -96,7 +101,7 @@ import { useMITEInteractionStore } from '../../store/miteInteraction'
 import {  useBroadcastRoomMessage } from '../../store/broadcastRoomMessage'
 import { useUserInfoStore } from '../../store/userInfo'
 import { useRoute } from 'vue-router';
-import { gameTypeOptions, formatResetTime } from '../../utils';
+import { gameTypeOptions, formatResetTime, formatDate } from '../../utils';
 import { useLivePlayers } from '../../store/livePlayers'
 import { TimeUnit, TriggerType } from '../../typings/types';
 
@@ -129,7 +134,7 @@ broadcastRoomMessage.$subscribe((mutation, state) => {
 miteInteractionStore.$subscribe((mutation, state) => {
     channel.postMessage({
         type: 'update-trigger-message',
-        data: { state: state.resetTime}
+        data: { state: JSON.stringify(state)}
     });
 })
 let timer: any;
@@ -452,7 +457,7 @@ function handleChat(data: Mess) {
                 }
                 encryptMessage.action = getGiftAction('gift', data.gift.name)
                 encryptMessage.playerName = getGiftPlayerName('gift', data.gift.name)
-                calcTime('gift', data.gift.name, encryptMessage.count)
+                calcTime('gift', data.gift.name, encryptMessage)
                 //发送信息
                 relayMess(JSON.stringify({
                     ...sendParams,
@@ -473,19 +478,21 @@ function handleChat(data: Mess) {
     }
 }
 
-function calcTime(type: string, keywords: string, count: number){
+function calcTime(type: string, keywords: string, encryptMessage: any){
     
     let target = miteInteractionStore.getCurrentGameActions()?.actions.find(e => e.sourceType == type && e.keywords == keywords)
     if(target && target.type == TriggerType.TIME){
+        let timeTotal = 0
         if(target?.timeIsRandom) {
-            let randomTime = 0
-            for (let index = 0; index < count; index++) {
-                randomTime += getRandomInt(target.timeRandomMin, target.timeRandomMax)
+            for (let index = 0; index < encryptMessage.count; index++) {
+                timeTotal += getRandomInt(target.timeRandomMin, target.timeRandomMax)
             }
-            miteInteractionStore.resetTime += randomTime
+            miteInteractionStore.resetTime += timeTotal
         } else {
-            miteInteractionStore.resetTime += (target.timeUnit == TimeUnit.SECONDS ? target.timeValue : target.timeUnit == TimeUnit.MINUTES ? target.timeValue * 60 : target.timeValue * 60 * 60) * count
+            timeTotal = (target.timeUnit == TimeUnit.SECONDS ? target.timeValue : target.timeUnit == TimeUnit.MINUTES ? target.timeValue * 60 : target.timeValue * 60 * 60) * encryptMessage.count
+            miteInteractionStore.resetTime += timeTotal
         }
+        miteInteractionStore.workTimeMessageList.unshift(`${formatDate(new Date(), 'hh:mm:ss')}[${encryptMessage.nickname}]：${timeTotal > 0 ? '增加了'+ formatResetTime(timeTotal) : '减少了' + formatResetTime(-timeTotal)}`)
         if(miteInteractionStore.resetTime < 0) {
             miteInteractionStore.resetTime = 0
         }
@@ -507,6 +514,14 @@ function relayMess(msg: string) {
 </script>
 
 <style lang="less" scoped>
+.time-message-box{
+    height: 100px;
+    overflow-y: scroll;
+    border: 1px solid #aaa;
+    padding: 5px;
+    margin: 5px 0;
+    border-radius: 5px;
+}
 .dy-form {
     width: 100%;
     height: 100%;

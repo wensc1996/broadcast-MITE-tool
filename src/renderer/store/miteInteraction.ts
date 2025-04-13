@@ -14,6 +14,7 @@ export const useMITEInteractionStore = defineStore('miteInteraction', {
         giftOptions: [] as Array<any>,
         isOpenTriggerWindow: false,
         resetTime: 0,
+        workTimeMessageList: [] as Array<any>,
         gameWithActions: gameTypeOptions.map(e => {
             return {
                 gameType: e.value,
@@ -47,6 +48,6 @@ export const useMITEInteractionStore = defineStore('miteInteraction', {
         }
     },
     persist: {
-        omit: ['pushWSStatus', 'pushWSSocket', 'isOpenTriggerWindow'],
+        omit: ['pushWSStatus', 'pushWSSocket', 'isOpenTriggerWindow', 'workTimeMessageList'],
     },
 })

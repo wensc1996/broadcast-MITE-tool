@@ -214,14 +214,19 @@ const gameTypeOptions = [
         actions: modActions
     },
 ];
-const formatDate = (date: Date)  => {
-   const year = date.getFullYear();
-   const month = ('0' + (date.getMonth() + 1)).slice(-2);
-   const day = ('0' + date.getDate()).slice(-2);
-   const hour = ('0' + date.getHours()).slice(-2);
-   const minute = ('0' + date.getMinutes()).slice(-2);
-   const second = ('0' + date.getSeconds()).slice(-2);
-   return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
+const formatDate = (date: Date, format: string = 'yyyy-MM-dd hh:mm:ss')  => {
+    const year = date.getFullYear()
+    const month = date.getMonth() + 1
+    const day = date.getDate()
+    const hour = date.getHours()
+    const minute = date.getMinutes()
+    const second = date.getSeconds()
+    return format.replace('yyyy', year.toString())
+    .replace('MM', month.toString().padStart(2, '0'))
+    .replace('dd', day.toString().padStart(2, '0'))
+    .replace('hh', hour.toString().padStart(2, '0'))
+    .replace('mm', minute.toString().padStart(2, '0'))
+    .replace('ss', second.toString().padStart(2, '0'))
 }
 // 根据resetTime的时间秒数输出一个格式化的倒计时，输出格式为00:00:00
 const formatResetTime = (resetTime: number) => {

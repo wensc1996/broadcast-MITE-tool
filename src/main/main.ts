@@ -25,6 +25,7 @@ function disableMouseNavigation(windowInstace): void {
 function createChildWindow(pathName: string = '', width: number = 1280, height: number = 640){
   let config = {
     width: width,
+    minWidth: 400,
     height: height,
     useContentSize: true,
     autoHideMenuBar: true,

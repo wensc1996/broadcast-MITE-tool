@@ -33,7 +33,7 @@ div[Child]{
     .content {
         position: relative;
         color: #fff;
-        padding: 20px;
+        padding: 10px;
     }
 }
 </style>
