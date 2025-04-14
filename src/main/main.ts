@@ -107,7 +107,7 @@ ipcMain.on("message", (event, message) => {
 });
 
 ipcMain.on("open-child-window", (event, path) => {
-  createChildWindow(path, 420, 800)
+  createChildWindow(path, 400, 800)
 });
 
 ipcMain.on("window-action", (event, action, pathName) => {

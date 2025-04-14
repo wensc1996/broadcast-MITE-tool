@@ -117,7 +117,7 @@ const timeUnitOptions = [
     },
     {
         value: TimeUnit.HOURS,
-        label: "时",
+        label: "小时",
         disabled: false,
     },
 ];

@@ -1,5 +1,5 @@
 <template>
-    <div TriggerWindow 
+    <div TriggerWindow
         @mouseenter="handleIgnoreMouse(true)"
         @mouseleave="handleIgnoreMouse(false)">
         <table>
@@ -13,10 +13,9 @@
             </thead>
             <tbody>
                 <template v-if="gameTriggers?.length">
-                    <div class="row ai-c jc-sb">
-                        <span class="fs-0">游戏</span>
-                        <div class="row ai-c">
-                            <span class="fs-0" style="margin-right: 5px;">隐藏</span>
+                    <div class="row ai-c jc-sb drag">
+                        <span class="fs-0 no-drag" @click="minimize" style="cursor: pointer;"  @mouseenter="handleIgnoreMouse(false)">游戏</span>
+                        <div class="row ai-c no-drag" v-if="!isMinimize">
                             <el-switch v-model="isShowGameTriggers"></el-switch>
                         </div>
                     </div>
@@ -30,11 +29,9 @@
                     </template>
                 </template>
                 <template v-if="timeTriggers?.length">
-                    
-                    <div class="row ai-c jc-sb">
-                        <span class="fs-0">加班</span>
-                        <div class="row ai-c">
-                            <span class="fs-0" style="margin-right: 5px;">隐藏</span>
+                    <div class="row ai-c jc-sb drag">
+                        <span class="fs-0 no-drag" @click="minimize" style="cursor: pointer;"  @mouseenter="handleIgnoreMouse(false)">加班</span>
+                        <div class="row ai-c  no-drag" v-if="!isMinimize">
                             <el-switch v-model="isShowTimeTriggers"></el-switch>
                         </div>
                     </div>
@@ -80,7 +77,7 @@ import { useMITEInteractionStore } from '../../../store/miteInteraction';
 import { useSettingsHikeStore } from '../../../store/settingsHike';
 import { gameTypeOptions, timeUnitOptions, formatResetTime } from '../../../utils';
 import { TriggerType } from '../../../typings/types';
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 
 const route = useRoute()
 const miteInteractionStore = useMITEInteractionStore()
@@ -133,6 +130,12 @@ const handleIgnoreMouse = (flag: boolean) => {
         window.electronAPI.setIgnoreMouseEvent(false, { forward: true }, route.path);
     }
 };
+const  toggleTitle = inject<Function>('toggleTitle')
+const isMinimize = ref(false)
+const minimize = () => {
+    isMinimize.value = !isMinimize.value
+    toggleTitle && toggleTitle()
+}
 // const channel = new BroadcastChannel('windowSync');
 // channel.addEventListener('message', (event) => {
 //     if (event.data.type === 'update-game-trigger') {

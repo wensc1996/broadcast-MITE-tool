@@ -143,6 +143,9 @@ const toggleOnTop = () => {
     currentSettings.onTop = !currentSettings.onTop;
     window.electronAPI.alwaysTop(currentSettings.onTop, route.name as string);
 };
+if(currentSettings.onTop){
+    window.electronAPI.alwaysTop(currentSettings.onTop, route.name as string);
+}
 const openDevTool = () => {
     window.electronAPI.openDevTool(route.path);
 };
