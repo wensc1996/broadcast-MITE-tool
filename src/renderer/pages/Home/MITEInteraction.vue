@@ -112,16 +112,24 @@
                                         </el-select>
                                     </div>
                                     <div class="flex1 row ai-c" v-else>
+                                        极端模式<el-switch v-model="trigger.timeForceRandom"></el-switch>
                                         <el-input-number v-model="trigger.timeRandomMin" placeholder="最小值，正数为加，负数为减" :step="1" step-strictly class="flex1"></el-input-number>
                                         <span style="margin:0 5px">秒</span>
                                         <el-input-number v-model="trigger.timeRandomMax" placeholder="最大值，正数为加，负数为减" :step="1" step-strictly class="flex1"></el-input-number>
                                         <span style="margin:0 5px">秒</span>
                                     </div>
                                 </template>
+                                
+                            </div>
+                            <el-divider border-style="dotted"/>
+                            <div class="row">
+                                <el-input placeholder="请输入次数" v-model="trigger.count"></el-input>
+                                <el-button @click="handleSend(trigger)" type="warning">测试</el-button>
                             </div>
                         </div>
                     </el-form-item>
                     <el-divider border-style="dotted"/>
+                    
                 </div>
                 <el-form-item>
                     <el-button type="primary" @click="addDomain">增加</el-button>
@@ -132,7 +140,7 @@
 </template>
 <script setup lang="ts">
 import { ElMessage, FormInstance } from 'element-plus';
-import { provide, reactive, ref } from 'vue';
+import { inject, provide, reactive, ref } from 'vue';
 import {
     gameTypeOptions,
     CONNECT_STATUS,
@@ -144,7 +152,73 @@ import { getGiftListApi } from '../../api/commonApi';
 import { TimeUnit, TriggerType } from '../../typings/types';
 import { time } from 'console';
 
-
+let parent = inject<any>('parent')
+const handleSend = (trigger: any) => {
+    if(!trigger.count) return
+    let message = {
+        id: 1,
+        type: 'gift',
+        content: '测试',
+        nickname: '测试',
+        /**
+         * 在线观众
+         */
+        memberCount: 1,
+        /**
+         * 点赞数
+         */
+        likeCount: 1,
+        /**
+         * 主播粉丝数
+         */
+        followCount: 1,
+        /**
+         * 累计观看人数
+         */
+        totalUserCount: 1,
+        rank: [],
+        gift: {
+            count: trigger.count,
+            name: trigger.keywords,
+            url: '',
+            desc: '',
+            repeatEnd: 0
+        }
+    }
+    parent && parent.send(message)
+    let message1 = {
+        id: 1,
+        type: 'gift',
+        content: '测试',
+        nickname: '测试',
+        /**
+         * 在线观众
+         */
+        memberCount: 1,
+        /**
+         * 点赞数
+         */
+        likeCount: 1,
+        /**
+         * 主播粉丝数
+         */
+        followCount: 1,
+        /**
+         * 累计观看人数
+         */
+        totalUserCount: 1,
+        rank: [],
+        gift: {
+            count: trigger.count,
+            name: trigger.keywords,
+            url: '',
+            desc: '',
+            repeatEnd: 1
+        }
+    }
+    parent && parent.send(message1)
+    
+}
 const miteInteractionStore = useMITEInteractionStore()
 const formRef = ref<FormInstance>();
 
@@ -233,7 +307,9 @@ const addDomain = () => {
         timeIsRandom:false,
         timeRandomMin: 0,
         timeRandomMax: 0,
-        timeUnit: TimeUnit.SECONDS
+        timeForceRandom: true,
+        timeUnit: TimeUnit.SECONDS,
+        count: 1
     });
 };
 

@@ -39,8 +39,11 @@ import { useRoute } from "vue-router";
 const route = useRoute()
 const settingStore = useSettingsHikeStore().getCurrentPathSetting(route);
 import { useUserInfoStore } from '../../store/userInfo'
+import { provide } from "vue";
 
 const userInfoStore = useUserInfoStore()
+
+provide('parent', {})
 
 </script>
 

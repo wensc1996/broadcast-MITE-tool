@@ -31,7 +31,9 @@ export const useMITEInteractionStore = defineStore('miteInteraction', {
                         timeIsRandom: false,
                         timeRandomMin: 0,
                         timeRandomMax: 0,
+                        timeForceRandom: true,
                         timeUnit: TimeUnit.SECONDS,
+                        count: 1,
                     },
                 ],
             }

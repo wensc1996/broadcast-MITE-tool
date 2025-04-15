@@ -95,7 +95,7 @@
 <script setup lang="ts">
 import { DyClient, handleMessage } from '../../utils/client';
 import { getAudianceListApi, getRoomInfoApi } from '../../api/commonApi';
-import { reactive, ref } from 'vue';
+import { inject, reactive, ref } from 'vue';
 import { encrypt } from '../../utils/crypto';
 import { useMITEInteractionStore } from '../../store/miteInteraction'
 import {  useBroadcastRoomMessage } from '../../store/broadcastRoomMessage'
@@ -239,7 +239,7 @@ function getAudianceList() {
     setInterval(() => {
         if(roomIdLocal.value){
             getAudianceListApi(roomIdLocal.value).then((res: any) => {
-                console.log(res);
+                // console.log(res);
                 livePlayers.playerList = res.data.ranks
             });
         }
@@ -252,7 +252,7 @@ function getCurrentHotMessage() {
         if(livePlayers.hotMessageList.length) {
             Object.assign(livePlayers.currentActivePlayer, livePlayers.hotMessageList.shift())
         }
-    }, 1000)
+    }, 2000)
 }
 getCurrentHotMessage()
 /**
@@ -305,7 +305,7 @@ const test = () => {
     let message = {
         id: 1,
         type: 'gift',
-        content: '测试',
+        content: '小心送给主播粉丝团灯牌1个',
         nickname: '测试',
         /**
          * 在线观众
@@ -325,7 +325,7 @@ const test = () => {
         totalUserCount: 1,
         rank: [],
         gift: {
-            count: 10,
+            count: 999,
             name: '小心心',
             url: '',
             desc: '',
@@ -356,7 +356,7 @@ const test = () => {
         totalUserCount: 1,
         rank: [],
         gift: {
-            count: 10,
+            count: 999,
             name: '小心心',
             url: '',
             desc: '',
@@ -478,14 +478,21 @@ function handleChat(data: Mess) {
     }
 }
 
+let parent = inject<any>('parent')
+parent.send = handleChat
+
 function calcTime(type: string, keywords: string, encryptMessage: any){
     
     let target = miteInteractionStore.getCurrentGameActions()?.actions.find(e => e.sourceType == type && e.keywords == keywords)
     if(target && target.type == TriggerType.TIME){
         let timeTotal = 0
         if(target?.timeIsRandom) {
-            for (let index = 0; index < encryptMessage.count; index++) {
-                timeTotal += getRandomInt(target.timeRandomMin, target.timeRandomMax)
+            if(target.timeForceRandom){
+                timeTotal = getRandomInt(target.timeRandomMin, target.timeRandomMax) * encryptMessage.count
+            } else {
+                for (let index = 0; index < encryptMessage.count; index++) {
+                    timeTotal += getRandomInt(target.timeRandomMin, target.timeRandomMax)
+                }
             }
             miteInteractionStore.resetTime += timeTotal
         } else {
