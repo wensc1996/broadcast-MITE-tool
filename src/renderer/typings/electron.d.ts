@@ -14,6 +14,8 @@ export default interface ElectronApi {
   openChildWindow: (path: string) => void;
   sizeStore: () => void;
   openDevTool: (routePath: string) => void;
+  openDouyinWindow: (url: string) => void;
+  closeDouyinWindow: () => void;
 }
 
 declare global {

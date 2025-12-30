@@ -9,6 +9,35 @@ interface ChildWindowCacheItem{
   isMax: boolean
 }
 let childWindowCache: ChildWindowCacheItem[] = []
+let douyinWindow: BrowserWindow | null = null;
+
+function createDouyinWindow(url: string){
+  if(douyinWindow && !douyinWindow.isDestroyed()){
+    douyinWindow.focus();
+    return;
+  }
+  douyinWindow = new BrowserWindow({
+    width: 1280,
+    height: 720,
+    autoHideMenuBar: true,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      webSecurity: false,
+    },
+  });
+  douyinWindow.loadURL(url);
+  douyinWindow.on('closed', () => {
+    douyinWindow = null;
+  });
+}
+
+function closeDouyinWindow(){
+  if(douyinWindow && !douyinWindow.isDestroyed()){
+    douyinWindow.close();
+    douyinWindow = null;
+  }
+}
 
 function disableMouseNavigation(windowInstace): void {
   const disableNavigationScript = `
@@ -192,4 +221,12 @@ ipcMain.on("set-size", (event, currentSize: number[], pathName) => {
     targetWindow.position = targetWindow?.windowInstance.getPosition()
     targetWindow?.windowInstance.setSize(currentSize[0], currentSize[1]);
   }
+});
+
+ipcMain.on("open-douyin-window", (event, url) => {
+  createDouyinWindow(url);
+});
+
+ipcMain.on("close-douyin-window", () => {
+  closeDouyinWindow();
 });

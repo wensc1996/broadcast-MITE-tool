@@ -10,4 +10,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setSize: (size: number[]) => ipcRenderer.send('set-size', size),
   sizeStore: () => ipcRenderer.send('size-store'),
   openDevTool: (routhPath: string) => ipcRenderer.send('open-dev-tool', routhPath),
+  openDouyinWindow: (url: string) => ipcRenderer.send('open-douyin-window', url),
+  closeDouyinWindow: () => ipcRenderer.send('close-douyin-window'),
 })

@@ -183,27 +183,27 @@ function gotoConnect() {
         return;
     }
     broadcastRoomMessage.rnFlag = false;
-    let n = window.open(`https://live.douyin.com/${broadcastRoomMessage.roomNum}`, '_blank');
+    window.electronAPI.openDouyinWindow(`https://live.douyin.com/${broadcastRoomMessage.roomNum}`);
     setTimeout(() => {
-        n?.close();
-        broadcastRoomMessage.roomNum &&
-            getRoomInfoApi(broadcastRoomMessage.roomNum)
-                .then((res: any) => {
-                    // console.log(res);
-                    broadcastRoomMessage.roomAvatar = res.avatar;
-                    broadcastRoomMessage.roomTitle = res.roomTitle;
-                    if (!res.roomId || !res.uniqueId) {
-                        // 房间ID和uniqueID获取失败
-                        broadcastRoomMessage.connectCode = 400;
-                        gotoConnect()
-                    } else {
-                        connection(res.roomId, res.uniqueId);
-                    }
-                })
-                .catch((err: any) => {
-                    console.error(err);
-                });
-    }, 2000);
+        getRoomInfoApi(broadcastRoomMessage.roomNum)
+        .then((res: any) => {
+            window.electronAPI.closeDouyinWindow();
+            broadcastRoomMessage.roomAvatar = res.avatar;
+            broadcastRoomMessage.roomTitle = res.roomTitle;
+            if (!res.roomId || !res.uniqueId) {
+                // 房间ID和uniqueID获取失败
+                broadcastRoomMessage.connectCode = 400;
+                gotoConnect()
+            } else {
+                connection(res.roomId, res.uniqueId);
+            }
+        })
+        .catch((err: any) => {
+            console.error(err);
+            window.electronAPI.closeDouyinWindow();
+        });
+    }, 3000)
+
 }
 const roomIdLocal = ref<string>('')
 /**

@@ -9,47 +9,18 @@ export const getRoomInfoApi = function (roomNumber: string) {
     .get(process.env.NODE_ENV === 'development' ? `/dy/${roomNumber}` : `https://live.douyin.com/${roomNumber}`)// https://live.douyin.com
     .then((res: any) => {
       let html = res.data;
-      // const matchRes = html.match(
-      //   /<script\snonce=\"\S+?\"\s>self\.__pace_f\.push\(\[1,\"c:\[\\\"\$\\\",\\\"\$L\d?\\\",null,([\s\S]+?)\]\\n\"\]\)<\/script>/
-      // );
-      const matchRes = html.match(
-        /<script\snonce="\S+?"\s>self\.__pace_f\.push\(\[1,"[a-z]?:\[\\"\$\\",\\"\$L\d+\\",null,([\s\S]+?)\]\\n"\]\)<\/script>/
-      );
-      const REGLIST = [
-        {
-          reg: /\\{1,7}"/g,
-          str: '"'
-        },
-        {
-          reg: /"\{/g,
-          str: '{'
-        },
-        {
-          reg: /\}"/g,
-          str: '}'
-        },
-        {
-          reg: /"\[/g,
-          str: '['
-        },
-        {
-          reg: /\]"/g,
-          str: ']'
-        }
-      ];
-      if (!matchRes) throw new Error('房间信息获取失败');
-      // 获取目标信息编码字符串，替换其中的转义字符
-      let json: string = matchRes[1];
-      for (const REG of REGLIST) {
-        json = json.replace(REG.reg, REG.str);
-      }
+      let matchRes = html.match(/self\.__pace_f\.push\(\[1,"c:(.*)\\n"/);
+  
+      let jsonStr = '"' + matchRes[1] +  '"';
+      let info = JSON.parse(JSON.parse(jsonStr));
+      const state = info[3].state;
       // let dict = JSON.parse(decodeURIComponent(matchRes[1]));
-      const dict = JSON.parse(json);
-      let roomId = dict['state']['roomStore']['roomInfo']['roomId'];
-      let roomTitle = dict['state']['roomStore']['roomInfo']['room']['title'];
-      let roomUserCount = dict['state']['roomStore']['roomInfo']['room']['user_count_str'];
-      let uniqueId = dict['state']['userStore']['odin']['user_unique_id'];
-      let avatar = dict['state']['roomStore']['roomInfo']['anchor']['avatar_thumb']['url_list'][0];
+      // const json = JSON.parse(jsonStr);
+      let roomId = state.roomStore.roomInfo.roomId;
+      let roomTitle = state.roomStore.roomInfo.room.title;
+      let roomUserCount = state.roomStore.roomInfo.room.user_count_str;
+      let uniqueId = state.userStore.odin.user_unique_id;
+      let avatar = state.roomStore.roomInfo.anchor.avatar_thumb.url_list[0];
       return {
         roomId,
         roomTitle,

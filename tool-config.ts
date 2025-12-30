@@ -1,4 +1,4 @@
 export default {
-    version: '0.1.15',
-    releaseDate: '20250414'
+    version: '0.1.16',
+    releaseDate: '20251230'
 }
