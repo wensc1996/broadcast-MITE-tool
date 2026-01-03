@@ -9,10 +9,11 @@ export const getRoomInfoApi = function (roomNumber: string) {
     .get(process.env.NODE_ENV === 'development' ? `/dy/${roomNumber}` : `https://live.douyin.com/${roomNumber}`)// https://live.douyin.com
     .then((res: any) => {
       let html = res.data;
-      let matchRes = html.match(/self\.__pace_f\.push\(\[1,"c:(.*)\\n"/);
-  
-      let jsonStr = '"' + matchRes[1] +  '"';
-      let info = JSON.parse(JSON.parse(jsonStr));
+      // self.__pace_f.push([1,"b:[
+      let matchRes = html.matchAll(/self\.__pace_f\.push\(\[1,"[a-z]:(\[.*?)\\n"/g);
+      let matchArray = Array.from(matchRes);
+      let storeStrReg = matchArray[matchArray.length - 1] as any;
+      let info = JSON.parse(storeStrReg[1].replace(/\\/g, ''));
       const state = info[3].state;
       // let dict = JSON.parse(decodeURIComponent(matchRes[1]));
       // const json = JSON.parse(jsonStr);
