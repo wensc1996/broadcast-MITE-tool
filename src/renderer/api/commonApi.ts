@@ -11,12 +11,38 @@ export const getRoomInfoApi = function (roomNumber: string) {
       let html = res.data;
       // self.__pace_f.push([1,"b:[
       let matchRes = html.matchAll(/self\.__pace_f\.push\(\[1,"[a-z]:(\[.*?)\\n"/g);
+      
       let matchArray = Array.from(matchRes);
       let storeStrReg = matchArray[matchArray.length - 1] as any;
-      let info = JSON.parse(storeStrReg[1].replace(/\\/g, ''));
+      const REGLIST = [
+        {
+          reg: /\\{1,7}"/g,
+          str: '"'
+        },
+        {
+          reg: /"\{/g,
+          str: '{'
+        },
+        {
+          reg: /\}"/g,
+          str: '}'
+        },
+        {
+          reg: /"\[/g,
+          str: '['
+        },
+        {
+          reg: /\]"/g,
+          str: ']'
+        }
+      ];
+      // 获取目标信息编码字符串，替换其中的转义字符
+      let json: string = (storeStrReg[1]);
+      for (const REG of REGLIST) {
+        json = json.replace(REG.reg, REG.str);
+      }
+      let info = JSON.parse(json);
       const state = info[3].state;
-      // let dict = JSON.parse(decodeURIComponent(matchRes[1]));
-      // const json = JSON.parse(jsonStr);
       let roomId = state.roomStore.roomInfo.roomId;
       let roomTitle = state.roomStore.roomInfo.room.title;
       let roomUserCount = state.roomStore.roomInfo.room.user_count_str;
