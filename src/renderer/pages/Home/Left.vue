@@ -184,27 +184,40 @@ function gotoConnect() {
     }
     broadcastRoomMessage.rnFlag = false;
     window.electronAPI.openDouyinWindow(`https://live.douyin.com/${broadcastRoomMessage.roomNum}`);
-    setTimeout(() => {
-        getRoomInfoApi(broadcastRoomMessage.roomNum)
-        .then((res: any) => {
-            window.electronAPI.closeDouyinWindow();
-            broadcastRoomMessage.roomAvatar = res.avatar;
-            broadcastRoomMessage.roomTitle = res.roomTitle;
-            if (!res.roomId || !res.uniqueId) {
-                // 房间ID和uniqueID获取失败
-                broadcastRoomMessage.connectCode = 400;
-                gotoConnect()
-            } else {
-                connection(res.roomId, res.uniqueId);
-            }
-        })
-        .catch((err: any) => {
-            console.error(err);
-            window.electronAPI.closeDouyinWindow();
-        });
-    }, 3000)
-
+    // setTimeout(() => {
+    //     getRoomInfoApi(broadcastRoomMessage.roomNum)
+    //     .then((res: any) => {
+    //         window.electronAPI.closeDouyinWindow();
+    //         broadcastRoomMessage.roomAvatar = res.avatar;
+    //         broadcastRoomMessage.roomTitle = res.roomTitle;
+    //         if (!res.roomId || !res.uniqueId) {
+    //             // 房间ID和uniqueID获取失败
+    //             broadcastRoomMessage.connectCode = 400;
+    //             // gotoConnect()
+    //         } else {
+    //             connection(res.roomId, res.uniqueId);
+    //         }
+    //     })
+    //     .catch((err: any) => {
+    //         console.error(err);
+    //         window.electronAPI.closeDouyinWindow();
+    //     });
+    // }, 3000)
 }
+const hadnleGottedDouyinHtml = (param) => {
+    let res = JSON.parse(param)
+    
+    broadcastRoomMessage.roomAvatar = res.avatar;
+    broadcastRoomMessage.roomTitle = res.roomTitle;
+    if (!res.roomId || !res.uniqueId) {
+        // 房间ID和uniqueID获取失败
+        broadcastRoomMessage.connectCode = 400;
+        // gotoConnect()
+    } else {
+        connection(res.roomId, res.uniqueId);
+    }
+}
+window.hadnleGottedDouyinHtml = hadnleGottedDouyinHtml
 const roomIdLocal = ref<string>('')
 /**
  * 链接弹幕

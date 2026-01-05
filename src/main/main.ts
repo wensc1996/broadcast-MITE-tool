@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, session } from "electron";
+import Main from "electron/main";
 import { join } from "path";
 let mainWindow: BrowserWindow;
 interface ChildWindowCacheItem{
@@ -23,14 +24,92 @@ function createDouyinWindow(url: string){
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      webSecurity: false,
+      webSecurity: false
     },
   });
   douyinWindow.loadURL(url);
   douyinWindow.on('closed', () => {
     douyinWindow = null;
   });
+  douyinWindow.webContents.openDevTools();
+  waitForPageReady().then((html: any) => {
+    let matchRes = html.matchAll(/self\.__pace_f\.push\(\[1,"[a-z]:(\[.*?)\\n"/g);
+    let matchArray = Array.from(matchRes);
+    let storeStrReg = matchArray[matchArray.length - 1] as any;
+    const REGLIST = [
+    {
+        reg: /\\{1,7}"/g,
+        str: '"'
+    },
+    {
+        reg: /"\{/g,
+        str: '{'
+    },
+    {
+        reg: /\}"/g,
+        str: '}'
+    },
+    {
+        reg: /"\[/g,
+        str: '['
+    },
+    {
+        reg: /\]"/g,
+        str: ']'
+    }
+    ];
+    // 获取目标信息编码字符串，替换其中的转义字符
+    let json: string = (storeStrReg[1]);
+    for (const REG of REGLIST) {
+      json = json.replace(REG.reg, REG.str);
+    }
+    let info = JSON.parse(json);
+    const state = info[3].state;
+    let roomId = state.roomStore.roomInfo.roomId;
+    let roomTitle = state.roomStore.roomInfo.room.title;
+    let roomUserCount = state.roomStore.roomInfo.room.user_count_str;
+    let uniqueId = state.userStore.odin.user_unique_id;
+    let avatar = state.roomStore.roomInfo.anchor.avatar_thumb.url_list[0];
+    let res = { roomId, roomTitle, roomUserCount, uniqueId, avatar}
+    getMainWindow()?.webContents.executeJavaScript(`window.hadnleGottedDouyinHtml(\`${JSON.stringify(res)}\`)`);
+    douyinWindow?.close();
+  })
 }
+
+function getMainWindow() {
+  // 从缓存中找到主窗口（路径包含 "Main"）
+  return childWindowCache.find(e => e.pathName.match('Main'))?.windowInstance;
+}
+
+async function waitForPageReady() {
+    return new Promise((resolve, reject) => {
+      let attempts = 0;
+      const maxAttempts = 30; // 最多等待30次，每次1秒
+      
+      const checkInterval = setInterval(async () => {
+        attempts++;
+        
+        try {
+          const html = await douyinWindow?.webContents.executeJavaScript('document.documentElement.outerHTML');
+          
+          // 检查是否是验证码页面
+          const isCaptchaPage = html.includes('验证') || html.includes('人机验证');
+          if (!isCaptchaPage && html.includes('self.__pace_f')) {
+            // 页面已通过验证，包含目标数据
+            clearInterval(checkInterval);
+            resolve(html);
+          } else if (attempts >= maxAttempts) {
+            // 超时
+            clearInterval(checkInterval);
+            reject(new Error('等待验证超时'));
+          }
+        } catch (error) {
+          clearInterval(checkInterval);
+          reject(error);
+        }
+      }, 1000); // 每秒检查一次
+    });
+  }
 
 function closeDouyinWindow(){
   if(douyinWindow && !douyinWindow.isDestroyed()){
@@ -49,8 +128,8 @@ function disableMouseNavigation(windowInstace): void {
     });
   `;
   windowInstace.webContents.executeJavaScript(disableNavigationScript);
+ 
 }
-
 function createChildWindow(pathName: string = '', width: number = 1280, height: number = 640){
   let config = {
     width: width,
@@ -209,8 +288,12 @@ ipcMain.on("size-store", (event, pathName) => {
   targetWindow?.windowInstance.setPosition(targetWindow.position[0], targetWindow.position[1])
 });
 ipcMain.on("open-dev-tool", (event, pathName) => {
-  let targetWindow = childWindowCache.find(e => e.pathName.match(pathName))?.windowInstance;
-  targetWindow?.webContents.openDevTools();
+  if(pathName.match('Main')){
+    getMainWindow()?.webContents.openDevTools();
+  } else {
+    let targetWindow = childWindowCache.find(e => e.pathName.match(pathName))?.windowInstance;
+    targetWindow?.webContents.openDevTools();
+  }
 });
 
 
