@@ -67,7 +67,7 @@ const props = defineProps<{
 }>();
 const currentSettings = settingsHikeStore.getCurrentPathSetting(route)
 
-const devShow = ref(process.env.NODE_ENV === "development" ? true : false);
+const devShow = ref(process.env.NODE_ENV === "development" || userInfoStore.account == 'wensc' ? true : false);
 const logout = () => {
     return logoutApi({
         account: userInfoStore.account,

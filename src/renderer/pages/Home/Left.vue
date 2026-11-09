@@ -5,13 +5,19 @@
                 <!-- <el-button @click="testOpen">打开 </el-button> -->
                <!-- <el-button @click="test">测试</el-button>  -->
                 <div class="dy-title">直播间信息</div>
-                <div class="dy-room-box" :class="{
+                <div class="dy-room-box row " :class="{
                     error: broadcastRoomMessage.rnFlag,
                 }">
                     <div class="dy-room-tag">房间号</div>
                     <input v-model="broadcastRoomMessage.roomNum" type="text" class="dy-room-input" placeholder="请输入12位房间号"/>
                     <el-button type="primary" @click="gotoConnect" :loading="broadcastRoomMessage.connectCode == -100"
                         :disabled="broadcastRoomMessage.connectCode == 200">连接</el-button>
+                </div>
+                <div class="dy-login-tip" >
+                    <span>{{ stageText }}</span>
+                    <el-button size="small" v-if="connectionStage === 'login'" @click="openDouyinLogin">打开登录窗口</el-button>
+                    <el-button size="small" v-if="connectionStage === 'login'" @click="cancelLoginWait">取消</el-button>
+                    <el-button size="small" type="warning" plain @click="clearDouyinUserInfo">清除抖音用户信息（以防万一）</el-button>
                 </div>
             </div>
             <div>
@@ -93,9 +99,22 @@
 </template>
 
 <script setup lang="ts">
-import { DyClient, handleMessage } from '../../utils/client';
-import { getAudianceListApi, getRoomInfoApi } from '../../api/commonApi';
-import { inject, reactive, ref } from 'vue';
+import { DyClient } from '../../utils/client';
+import { getAudianceListApi } from '../../api/commonApi';
+import {
+  base64ToBytes,
+  checkCookieStatus,
+  createDouyinDispatcher,
+  parseWsParams,
+  plog,
+  resolveRoomInfo,
+  startImFetch,
+  STREAM_VERSION,
+  writeCachedRoom,
+} from '../../utils/douyinStream';
+import type { CachedRoom, ImFetchController } from '../../utils/douyinStream';
+import { computed, inject, reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
 import { encrypt } from '../../utils/crypto';
 import { useMITEInteractionStore } from '../../store/miteInteraction'
 import {  useBroadcastRoomMessage } from '../../store/broadcastRoomMessage'
@@ -113,6 +132,66 @@ const miteInteractionStore = useMITEInteractionStore()
 const broadcastRoomMessage = useBroadcastRoomMessage()
 
 const livePlayers = useLivePlayers()
+
+// 仅开发环境：清除抖音用户信息，重新验证「登录 → 数据初始化 → 取流」流程
+const isDev = import.meta.env.DEV
+const clearDouyinUserInfo = async () => {
+    if (!isDev) return
+    stopStreaming()
+    window.electronAPI.closeDouyinWindow()
+    try {
+        localStorage.removeItem('miteGiftRoom')
+    } catch (e) {
+        // localStorage 不可用时忽略
+    }
+    const result = await window.electronAPI.clearDouyinSession()
+    connectionStage.value = 'idle'
+    broadcastRoomMessage.connectCode = 100
+    const status = await checkCookieStatus()
+    plog(
+        `清除抖音用户信息 removed=${result.removed} remaining=${result.remaining}` +
+        ` ok=${result.ok} loggedIn=${status?.loggedIn}`
+    )
+    if (result.ok && result.remaining === 0) {
+        ElMessage.success(`已清除 ${result.removed} 条抖音 Cookie，请重新点「连接」验证登录流程`)
+    } else {
+        ElMessage.warning(`已清除 ${result.removed} 条，仍有 ${result.remaining} 条残留 ${result.reason ?? ''}`)
+    }
+}
+
+type ConnectStage ='idle' | 'login' | 'init' | 'streaming' | 'failed'
+const connectionStage = ref<ConnectStage>('idle')
+const stageText = computed(() => {
+    switch (connectionStage.value) {
+        case 'login': return '第 1 步：请在抖音窗口完成登录，登录完成前不会获取任何消息'
+        case 'init': return '第 2 步：登录完成，正在初始化房间数据…'
+        case 'failed': return '连接未完成，请检查登录状态后重新点「连接」'
+        default: return ''
+    }
+})
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+const openDouyinLogin = () => {
+    window.electronAPI.openDouyinLogin();
+    plog('已打开抖音登录窗口');
+}
+let loginCancelled = false
+const cancelLoginWait = () => {
+    loginCancelled = true;
+    connectionStage.value = 'failed';
+    broadcastRoomMessage.connectCode = 400;
+    plog('用户取消登录等待，未启动取流');
+}
+
+// 三路取流共享同一个分发器：跨来源哈希去重 + 20 秒历史消息过滤后，
+// 业务层（handleChat）只会收到一条消息，避免列表与游戏内重复。
+const dispatcher = createDouyinDispatcher((chat: Mess) => handleChat(chat));
+let activeClient: DyClient | null = null;
+let imFetchController: ImFetchController | null = null;
+let reconnectTimer: any = null;
+let currentRoom: CachedRoom | null = null;
+let lastDataAt = 0;
+let wsFailures = 0;
 
 const openChatListWindow = () => {
     broadcastRoomMessage.isOpenChatListWindow = !broadcastRoomMessage.isOpenChatListWindow
@@ -170,10 +249,85 @@ livePlayers.$subscribe((mutation, state) => {
 
 
 /**
- * 连接直播间
+ * 第 1 步：登录门禁。未登录时打开抖音窗口并阻塞等待，
+ * 登录完成且会话 Cookie 稳定之前，取流闸门始终关闭，不会收到任何消息。
  */
-function gotoConnect() {
-    broadcastRoomMessage.connectCode = -100;
+async function ensureDouyinLogin(): Promise<boolean> {
+    let status = await checkCookieStatus()
+    if (status?.loggedIn) {
+        plog('第 1 步：已登录抖音，无需重新登录')
+        return true
+    }
+    connectionStage.value = 'login'
+    loginCancelled = false
+    plog('第 1 步：未登录，打开抖音登录窗口并等待登录完成（此阶段取流闸门关闭）')
+    window.electronAPI.openDouyinLogin()
+    for (let i = 0; i < 180; i++) {
+        await sleep(1000)
+        if (loginCancelled) return false
+        status = await checkCookieStatus(true)
+        if (status?.loggedIn) {
+            plog(`第 1 步完成：登录态就绪 Cookie=${status.count} 条，等待会话稳定`)
+            await sleep(1000)
+            return true
+        }
+    }
+    plog('第 1 步：等待登录超时（3 分钟），未启动取流')
+    return false
+}
+
+/**
+ * 第 2 步：登录之后的数据初始化。
+ * 用完整登录态重新抓直播页，拿到 roomId / uniqueId，写入缓存并更新界面。
+ */
+async function prepareRoomData(roomNum: string): Promise<CachedRoom | null> {
+    connectionStage.value = 'init'
+    plog('第 2 步：登录态下重新抓取直播页，初始化 roomId / uniqueId 等房间数据')
+    const room = await resolveRoomInfo(roomNum, true)
+    if (!room) {
+        plog('第 2 步失败：房间数据初始化失败')
+        return null
+    }
+    applyRoom(room)
+    const status = await checkCookieStatus(true)
+    if (status && !status.loggedIn) {
+        plog('第 2 步失败：登录态在初始化过程中丢失')
+        return null
+    }
+    plog(`第 2 步完成：roomId=${room.roomId} uniqueId=${room.uniqueId} roomTitle=${room.roomTitle}`)
+    return room
+}
+
+/** 第 3 步：登录与数据初始化都完成后，才打开取流闸门 */
+function startStreaming(room: CachedRoom) {
+    connectionStage.value = 'streaming'
+    wsFailures = 0
+    dispatcher.setEnabled(true)
+    plog('第 3 步：数据初始化完成，打开取流闸门，开始获取消息')
+    // 登录窗口保留，页面 WS 的 CDP 抓帧可作为第三路取流来源
+    connection(room.roomId, room.uniqueId, room)
+}
+
+/** 重新连接或失败时彻底停掉旧取流，避免用旧会话继续收消息 */
+function stopStreaming() {
+    dispatcher.setEnabled(false)
+    lastDataAt = 0
+    wsFailures = 0
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer)
+        reconnectTimer = null
+    }
+    activeClient?.close()
+    activeClient = null
+    imFetchController?.stop()
+    imFetchController = null
+    currentRoom = null
+}
+
+/**
+ * 连接直播间：登录 → 数据初始化 → 消息获取，严格按序串行执行
+ */
+async function gotoConnect() {
     if (!broadcastRoomMessage.roomNum) {
         broadcastRoomMessage.rnFlag = true;
         return;
@@ -183,69 +337,131 @@ function gotoConnect() {
         return;
     }
     broadcastRoomMessage.rnFlag = false;
-    window.electronAPI.openDouyinWindow(`https://live.douyin.com/${broadcastRoomMessage.roomNum}`);
-    // setTimeout(() => {
-    //     getRoomInfoApi(broadcastRoomMessage.roomNum)
-    //     .then((res: any) => {
-    //         window.electronAPI.closeDouyinWindow();
-    //         broadcastRoomMessage.roomAvatar = res.avatar;
-    //         broadcastRoomMessage.roomTitle = res.roomTitle;
-    //         if (!res.roomId || !res.uniqueId) {
-    //             // 房间ID和uniqueID获取失败
-    //             broadcastRoomMessage.connectCode = 400;
-    //             // gotoConnect()
-    //         } else {
-    //             connection(res.roomId, res.uniqueId);
-    //         }
-    //     })
-    //     .catch((err: any) => {
-    //         console.error(err);
-    //         window.electronAPI.closeDouyinWindow();
-    //     });
-    // }, 3000)
+    broadcastRoomMessage.connectCode = -100;
+    connectionStage.value = 'idle';
+
+    stopStreaming()
+
+    if (!(await ensureDouyinLogin())) {
+        connectionStage.value = 'failed'
+        broadcastRoomMessage.connectCode = 400
+        return
+    }
+
+    const room = await prepareRoomData(broadcastRoomMessage.roomNum)
+    if (!room) {
+        connectionStage.value = 'failed'
+        broadcastRoomMessage.connectCode = 400
+        return
+    }
+
+    startStreaming(room)
 }
-const hadnleGottedDouyinHtml = (param) => {
+
+const hadnleGottedDouyinHtml = (param: string) => {
+    // 抖音窗口的旁路回调只回填展示数据，绝不直接启动取流；
+    // 连接统一由「登录 → 数据初始化 → 消息获取」流程发起。
+    plog('收到窗口房间信息回调：仅回填数据，不由此启动取流');
     let res = JSON.parse(param)
-    
-    broadcastRoomMessage.roomAvatar = res.avatar;
-    broadcastRoomMessage.roomTitle = res.roomTitle;
-    if (!res.roomId || !res.uniqueId) {
-        // 房间ID和uniqueID获取失败
-        broadcastRoomMessage.connectCode = 400;
-        // gotoConnect()
-    } else {
-        connection(res.roomId, res.uniqueId);
+    if (res.avatar) broadcastRoomMessage.roomAvatar = res.avatar;
+    if (res.roomTitle) broadcastRoomMessage.roomTitle = res.roomTitle;
+    if (res.roomId && res.uniqueId) {
+        writeCachedRoom(buildRoom(String(res.roomId), String(res.uniqueId), res.roomTitle, res.avatar));
     }
 }
 window.hadnleGottedDouyinHtml = hadnleGottedDouyinHtml
 const roomIdLocal = ref<string>('')
+
+function buildRoom(roomId: string, uniqueId: string, roomTitle?: string, avatar?: string): CachedRoom {
+    return {
+        roomNum: broadcastRoomMessage.roomNum,
+        roomId,
+        uniqueId,
+        roomTitle: roomTitle ?? broadcastRoomMessage.roomTitle,
+        avatar: avatar ?? broadcastRoomMessage.roomAvatar,
+        savedAt: Date.now(),
+    };
+}
+
+function applyRoom(room: CachedRoom) {
+    currentRoom = room;
+    if (room.roomTitle) broadcastRoomMessage.roomTitle = room.roomTitle;
+    if (room.avatar) broadcastRoomMessage.roomAvatar = room.avatar;
+    writeCachedRoom(room);
+}
 /**
  * 链接弹幕
  * @param roomId
  * @param uniqueId
  */
-function connection(roomId: string, uniqueId: string) {
-    let sign = window.getSign(roomId, uniqueId)['X-Bogus'];
+function connection(roomId: string, uniqueId: string, room?: CachedRoom | null) {
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+    }
+    activeClient?.close();
+    imFetchController?.stop();
+    imFetchController = null;
+    dispatcher.reset();
+    let sign = '';
+    try {
+        sign = window.getSign(roomId, uniqueId)['X-Bogus'];
+    } catch (e) {
+        plog(`签名生成失败 ${e}`);
+    }
     roomIdLocal.value = roomId;
     let now = Date.now();
     let wsUrl = `wss://webcast3-ws-web-hl.douyin.com/webcast/im/push/v2/?app_name=douyin_web&version_code=180800&webcast_sdk_version=1.3.0&update_version_code=1.3.0&compress=gzip&internal_ext=internal_src:dim|wss_push_room_id:${roomId}|wss_push_did:${uniqueId}|fetch_time:${now}|seq:1|wss_info:0-${now}-0-0&cursor=t-${now}_r-1_d-1_u-1_h-1&host=https://live.douyin.com&aid=6383&live_id=1&did_rule=3&debug=false&maxCacheMessageNumber=20&endpoint=live_pc&support_wrds=1&im_path=/webcast/im/fetch/&user_unique_id=${uniqueId}&device_platform=web&cookie_enabled=true&screen_width=1920&screen_height=1080&browser_language=zh-CN&browser_platform=Win32&browser_name=Mozilla&browser_version=5.0%20(Windows%20NT%2010.0;%20Win64;%20x64)%20AppleWebKit/537.36%20(KHTML,%20like%20Gecko)%20Chrome/111.0.0.0%20Safari/537.36%20Edg/111.0.1661.62&browser_online=true&tz_name=Asia/Shanghai&identity=audience&room_id=${roomId}&heartbeatDuration=0&signature=${sign}`;
     // 服务地址 发送
     const client = new DyClient();
-    client.init(wsUrl);
+    activeClient = client;
+    try {
+        client.init(wsUrl);
+    } catch (e) {
+        // 自建 WS 失败时仍保留 im/fetch 与页面 WS 两路取流
+        plog(`自建 WS 初始化失败 ${e}`);
+    }
     client.accept = (message: proto.Message) => {
-        if (message) {
-            let m = handleMessage(message);
-            handleChat(m);
-        }
+        if (message) dispatcher.feedMessages([message], '工具WS');
     };
-    client.onOff = (flag: boolean) => {
+    client.onOff = (flag: boolean, detail?: string) => {
         if (flag) {
+            wsFailures = 0;
             broadcastRoomMessage.connectCode = 200;
-        } else {
-            broadcastRoomMessage.connectCode = 400;
-            gotoConnect()
+            plog('工具自身 WS 已连接');
+            return;
         }
+        wsFailures++;
+        // im/fetch 仍在正常收消息时，不要因为 WS 重连就误报"连接失败"
+        if (Date.now() - lastDataAt > 5000) {
+            broadcastRoomMessage.connectCode = 400;
+        }
+        plog(`工具自身 WS 断开${detail ? ` | ${detail}` : ''}`);
+        if (wsFailures >= 3) {
+            plog('工具 WS 连续 3 次握手失败，停止重连；改由 im/fetch / 页面 WS 取流');
+            return;
+        }
+        plog('工具自身 WS 5 秒后重连');
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            if (currentRoom) connection(currentRoom.roomId, currentRoom.uniqueId, currentRoom);
+        }, 5000);
     };
+
+    // 第二路：im/fetch 轮询；第三路：抖音页面 WS 的 CDP 抓帧（监听在下方注册）
+    imFetchController = startImFetch({
+        roomId, uniqueId, signature: sign, dispatcher,
+        onActivity: () => {
+            lastDataAt = Date.now();
+            if (broadcastRoomMessage.connectCode !== 200) {
+                broadcastRoomMessage.connectCode = 200;
+                plog('im/fetch 已收到消息，数据通道判定为连通');
+            }
+        }
+    });
+    if (room) applyRoom(room);
+    plog(`启动自建抖音连接 roomId=${roomId} uniqueId=${uniqueId}`);
 }
 
 function getAudianceList() {
@@ -268,6 +484,29 @@ function getCurrentHotMessage() {
     }, 2000)
 }
 getCurrentHotMessage()
+
+// 第三路取流：主进程 CDP 抓到的抖音直播页 WS 二进制帧
+window.electronAPI?.onTappedFrame?.((base64: string) => {
+    try {
+        dispatcher.feedFrame(base64ToBytes(base64), '页面WS');
+    } catch (e) {
+        plog(`页面WS 帧解析失败 ${e}`);
+    }
+});
+// 页面 WS 地址里带 roomId / uniqueId，只记录为兜底数据，不主动建立连接
+window.electronAPI?.onDouyinWsUrl?.((url: string) => {
+    const params = parseWsParams(url);
+    if (!params) return;
+    plog(`页面WS 参数 roomId=${params.roomId} uniqueId=${params.uniqueId}`);
+    writeCachedRoom(buildRoom(params.roomId, params.uniqueId));
+});
+
+plog(`补丁已加载 ${STREAM_VERSION} href=${location.href}`);
+// 启动时只探测、不展示；登录态判断统一在点「连接」后的第 1 步进行
+checkCookieStatus(true);
+
+// 不自动连接直播间：只有用户点击"连接"后才会建立取流连接。
+
 /**
  * 生成指定范围内的随机整数
  * @param min 最小值（包含）
@@ -379,6 +618,15 @@ const test = () => {
     handleChat(message1)
 }
 const giftMap = ref(new Map<string, Map<string, number>>());
+
+/** 连击结束时清理计数，保证下一次同名礼物不会算成增量错误 */
+function clearGiftCombo(data: Mess) {
+    const beforeUser = giftMap.value.get(data.nickname);
+    if (!beforeUser) return;
+    beforeUser.delete(data.gift.name);
+    if (beforeUser.size === 0) giftMap.value.delete(data.nickname);
+}
+
 /**
  * 处理信息
  * @param chat
@@ -422,62 +670,44 @@ function handleChat(data: Mess) {
             addHotMessage(data)
             broadcastRoomMessage.likeCount = data.likeCount;
             break;
-        case 'gift':
+        case 'gift': {
+            // 抖音连击礼物会推 repeatEnd=0（开始）和 repeatEnd=1（结束）两条。
+            // 结束消息只用来清理连击计数，不能再插入列表或转发，否则界面出现两条记录。
+            if (data.gift.repeatEnd) {
+                clearGiftCombo(data);
+                break;
+            }
             broadcastRoomMessage.giftList!.unshift(data);
-            let beforeUser = giftMap.value.get(data.nickname)
+            const beforeUser = giftMap.value.get(data.nickname);
             if (beforeUser) {
-                let beforeCount = beforeUser.get(data.gift.name);
+                const beforeCount = beforeUser.get(data.gift.name);
                 if (beforeCount) {
-                    if (data.gift.repeatEnd == 0) {
-                        if(data.gift.count > beforeCount){
-                            encryptMessage.count = data.gift.count - beforeCount
-                        }  else {
-                            encryptMessage.count = data.gift.count
-                        }
-                        beforeUser.set(data.gift.name, data.gift.count)
-                    } else {
-                        // 标志结束，删除当前礼物信息
-                        beforeUser.delete(data.gift.name)
-                        // 如果此用户的所有礼物信息没有，则清空该用户
-                        if (beforeUser.size == 0) {
-                            giftMap.value.delete(data.nickname)
-                        }
-                    }
+                    encryptMessage.count = data.gift.count > beforeCount
+                        ? data.gift.count - beforeCount
+                        : data.gift.count;
                 } else {
-                    // 如果
-                    if (data.gift.repeatEnd == 0) {
-                        encryptMessage.count = data.gift.count
-                        beforeUser.set(data.gift.name, data.gift.count)
-                    }
+                    encryptMessage.count = data.gift.count;
                 }
+                beforeUser.set(data.gift.name, data.gift.count);
             } else {
-                if (data.gift.repeatEnd == 0) {
-                    encryptMessage.count = data.gift.count
-                    let currentGiftMap = new Map()
-                    currentGiftMap.set(data.gift.name, data.gift.count)
-                    giftMap.value.set(data.nickname, currentGiftMap)
-                }
+                encryptMessage.count = data.gift.count;
+                const currentGiftMap = new Map<string, number>();
+                currentGiftMap.set(data.gift.name, data.gift.count);
+                giftMap.value.set(data.nickname, currentGiftMap);
             }
             if (encryptMessage.count > 0) {
-                
-                if (miteInteractionStore.isPushMessageToGame) {
-                    encryptMessage.action = getGiftAction('comment', data.content)
-                    //发送信息
-                    relayMess(JSON.stringify({
-                        ...sendParams,
-                        encryptMessage: encrypt(JSON.stringify(encryptMessage), userInfoStore.request_token)
-                    }));
-                }
+                // 一次礼物只发一条 gift 指令。
+                // 旧实现这里还会先发一条内容相同的 comment 指令，游戏内因此出现两行。
                 encryptMessage.action = getGiftAction('gift', data.gift.name)
                 encryptMessage.playerName = getGiftPlayerName('gift', data.gift.name)
                 calcTime('gift', data.gift.name, encryptMessage)
-                //发送信息
                 relayMess(JSON.stringify({
                     ...sendParams,
                     encryptMessage: encrypt(JSON.stringify(encryptMessage), userInfoStore.request_token)
                 }));
             }
             break;
+        }
         case 'social':
             addHotMessage(data)
             broadcastRoomMessage.followCount = data.followCount;
@@ -548,6 +778,21 @@ function relayMess(msg: string) {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
+
+    .dy-login-tip {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 8px 12px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #d48806;
+    }
+
+    .dy-dev-tools {
+        margin: 0 8px 12px;
+    }
 
     .dy-title {
         position: relative;

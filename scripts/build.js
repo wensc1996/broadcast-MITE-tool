@@ -27,6 +27,13 @@ console.log(Chalk.blueBright('Transpiling renderer & main...'));
 Promise.allSettled([
     buildRenderer(),
     buildMain(),
-]).then(() => {
+]).then((results) => {
+    const failed = results.filter(result => result.status === 'rejected');
+    if (failed.length) {
+        // 旧实现无论成败都打印"成功"，会导致改了代码却仍跑旧产物，极难排查。
+        failed.forEach(result => console.error(Chalk.redBright(String(result.reason))));
+        process.exitCode = 1;
+        return;
+    }
     console.log(Chalk.greenBright('Renderer & main successfully transpiled! (ready to be built with electron-builder)'));
 });

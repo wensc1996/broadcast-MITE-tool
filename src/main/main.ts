@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, session } from "electron";
-import Main from "electron/main";
 import { join } from "path";
+import * as fs from 'fs';
+import { attachDouyinTap, fetchRoomInfo, installDouyinFix, parseRoomPageInfo, probeLog } from "./douyinFix";
 let mainWindow: BrowserWindow;
 interface ChildWindowCacheItem{
   pathName: string,
@@ -24,56 +25,60 @@ function createDouyinWindow(url: string){
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      webSecurity: false
+      webSecurity: false,
+      devTools: true,
     },
   });
   douyinWindow.loadURL(url);
   douyinWindow.on('closed', () => {
     douyinWindow = null;
   });
-  douyinWindow.webContents.openDevTools();
-  waitForPageReady().then((html: any) => {
-    let matchRes = html.matchAll(/self\.__pace_f\.push\(\[1,"[a-z]:(\[.*?)\\n"/g);
-    let matchArray = Array.from(matchRes);
-    let storeStrReg = matchArray[matchArray.length - 1] as any;
-    const REGLIST = [
-    {
-        reg: /\\{1,7}"/g,
-        str: '"'
-    },
-    {
-        reg: /"\{/g,
-        str: '{'
-    },
-    {
-        reg: /\}"/g,
-        str: '}'
-    },
-    {
-        reg: /"\[/g,
-        str: '['
-    },
-    {
-        reg: /\]"/g,
-        str: ']'
-    }
-    ];
-    // 获取目标信息编码字符串，替换其中的转义字符
-    let json: string = (storeStrReg[1]);
-    for (const REG of REGLIST) {
-      json = json.replace(REG.reg, REG.str);
-    }
-    let info = JSON.parse(json);
-    const state = info[3].state;
-    let roomId = state.roomStore.roomInfo.roomId;
-    let roomTitle = state.roomStore.roomInfo.room.title;
-    let roomUserCount = state.roomStore.roomInfo.room.user_count_str;
-    let uniqueId = state.userStore.odin.user_unique_id;
-    let avatar = state.roomStore.roomInfo.anchor.avatar_thumb.url_list[0];
-    let res = { roomId, roomTitle, roomUserCount, uniqueId, avatar}
-    getMainWindow()?.webContents.executeJavaScript(`window.hadnleGottedDouyinHtml(\`${JSON.stringify(res)}\`)`);
-    douyinWindow?.close();
-  })
+  // 打开 DevTools 会把 Electron 的 CDP debugger detach 掉，页面 WS 抓帧会失效，故不再打开
+  // 登录窗口也挂载抓帧：用户登录后浏览到直播间时，页面 WS 可作为第三路取流来源
+  attachDouyinTap(douyinWindow);
+  // 登录窗口没有房间号，不需要抓取房间信息 / 轮询等待
+  if (!/live\.douyin\.com\/\d{8,12}/.test(url)) return;
+  waitForPageReady()
+    .then(() => {})
+    .catch(async (error) => {
+      probeLog(`页面房间信息抓取失败，改用 net.request 兜底：${error}`);
+      try {
+        const currentUrl = douyinWindow?.webContents.getURL() || url;
+        const roomNum = (currentUrl.match(/live\.douyin\.com\/(\d{8,12})/) || [])[1];
+        if (!roomNum) return;
+        const info = await fetchRoomInfo(roomNum);
+        if (info) notifyRoomInfo(info);
+      } catch (e) {
+        probeLog(`房间信息兜底失败：${e}`);
+      }
+    });
+}
+
+function notifyRoomInfo(info: any): void {
+  const res = {
+    roomId: info.roomId,
+    roomTitle: info.roomTitle,
+    roomUserCount: info.roomUserCount,
+    uniqueId: info.uniqueId,
+    avatar: info.avatar,
+  };
+  // 用 JSON 字符串传参，房间标题里的反引号/引号/${} 不会再破坏注入的 JS
+  const script =
+    `if (typeof window.hadnleGottedDouyinHtml === 'function') {` +
+    ` window.hadnleGottedDouyinHtml(${JSON.stringify(JSON.stringify(res))}); }`;
+  getMainWindow()?.webContents
+    .executeJavaScript(script)
+    .catch((error) => probeLog(`房间信息注入失败 ${error}`));
+  douyinWindow?.close();
+}
+
+function matchHtml(html: string): boolean {
+  // 登录态下页面结构会变化，旧的固定正则/info[3].state 层级解析会失败，
+  // 统一改用 parseRoomPageInfo 的递归查找 + 字段兜底。
+  const info = parseRoomPageInfo(html);
+  if (!info) return false;
+  notifyRoomInfo(info);
+  return true;
 }
 
 function getMainWindow() {
@@ -84,31 +89,51 @@ function getMainWindow() {
 async function waitForPageReady() {
     return new Promise((resolve, reject) => {
       let attempts = 0;
-      const maxAttempts = 30; // 最多等待30次，每次1秒
-      
+      const maxAttempts = 30; // 最多等待30次，每次3秒
       const checkInterval = setInterval(async () => {
         attempts++;
-        
+        // 超时判断必须放在最前面：旧实现只在"疑似验证码页"分支里判断超时，
+        // 解析失败时轮询会永远跑下去，工具就一直停在"连接中"。
+        if (attempts >= maxAttempts) {
+          clearInterval(checkInterval);
+          reject(new Error('等待房间信息超时'));
+          return;
+        }
         try {
-          const html = await douyinWindow?.webContents.executeJavaScript('document.documentElement.outerHTML');
-          
-          // 检查是否是验证码页面
-          const isCaptchaPage = html.includes('验证') || html.includes('人机验证');
-          if (!isCaptchaPage && html.includes('self.__pace_f')) {
-            // 页面已通过验证，包含目标数据
+          if (!douyinWindow || douyinWindow.isDestroyed()) {
+            clearInterval(checkInterval);
+            reject(new Error('抖音窗口已关闭'));
+            return;
+          }
+          const html: string = (await douyinWindow.webContents.executeJavaScript(
+            'document.documentElement.outerHTML'
+          )) || '';
+          // 页面里普遍含"验证"字样，旧判断会把正常页面也当成验证码页而跳过解析
+          if (html.includes('self.__pace_f') && matchHtml(html)) {
             clearInterval(checkInterval);
             resolve(html);
-          } else if (attempts >= maxAttempts) {
-            // 超时
-            clearInterval(checkInterval);
-            reject(new Error('等待验证超时'));
           }
         } catch (error) {
           clearInterval(checkInterval);
           reject(error);
         }
-      }, 1000); // 每秒检查一次
+      }, 3000);
     });
+  }
+
+  function writeFile(filePath: string, content: string, event: any){
+    try {
+      // 确保目录存在
+      const dir = join(process.cwd(), filePath);
+      const fileDir = dir.substring(0, dir.lastIndexOf('\\'));
+      
+      if (!fs.existsSync(fileDir)) {
+        fs.mkdirSync(fileDir, { recursive: true });
+      }
+      
+      fs.writeFileSync(dir, content, 'utf-8');
+    } catch (error: any) {
+    }
   }
 
 function closeDouyinWindow(){
@@ -118,7 +143,7 @@ function closeDouyinWindow(){
   }
 }
 
-function disableMouseNavigation(windowInstace): void {
+function disableMouseNavigation(windowInstace: any): void {
   const disableNavigationScript = `
     document.addEventListener('mouseup', (event) => {
       if (event.button === 3 || event.button === 4) {
@@ -184,6 +209,10 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
 app.whenReady().then(() => {
   createChildWindow("/Main/Login");
   // createChildWindow("Child/ChatList", 420, 600)
+  installDouyinFix({
+    getMainWindow,
+    openDouyinWindow: (url: string) => createDouyinWindow(url),
+  });
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {

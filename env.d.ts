@@ -575,6 +575,8 @@ declare namespace proto {
 declare namespace pako {
   const deflate: (input: Uint8Array) => Uint8Array
   const inflate: (output: Uint8Array) => Uint8Array
+  const ungzip: (output: Uint8Array) => Uint8Array
+  const gunzip: (output: Uint8Array) => Uint8Array
 }
 
 declare const axios: any;
@@ -597,6 +599,7 @@ interface Window {
   getSign: (roomId: string, uniqueId: string) => {
     'X-Bogus': string
   }
+  hadnleGottedDouyinHtml?: (param: string) => void
 }
 
 
