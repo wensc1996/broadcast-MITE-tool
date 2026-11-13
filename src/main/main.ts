@@ -158,7 +158,7 @@ function disableMouseNavigation(windowInstace: any): void {
 function createChildWindow(pathName: string = '', width: number = 1280, height: number = 640){
   let config = {
     width: width,
-    minWidth: 400,
+    minWidth: 300,
     height: height,
     useContentSize: true,
     autoHideMenuBar: true,
@@ -173,6 +173,10 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
     },
     transparent: true,
     frame: false, // 无边框（可选，取决于你的需求）
+    // 无边框窗口在 Windows 上需要显式开启，才能拖拽边缘调整宽高
+    resizable: true,
+    thickFrame: true,
+    minHeight: 240,
   };
   let childWindow = new BrowserWindow(config);
   if (process.env.NODE_ENV === "development") {
@@ -185,6 +189,8 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
     childWindow.removeMenu();
   }
   childWindow.on('close',(e) => {
+    // 子窗口自己点关闭时，通知主窗口把「开启/关闭独立窗口」按钮状态同步回来
+    getMainWindow()?.webContents.send('child-window-closed', pathName);
     setTimeout(() => {
       childWindowCache.forEach((childWindowItem,  childWindowItemIndex) => {
         if(childWindowItem.pathName.match(pathName)){
@@ -193,6 +199,23 @@ function createChildWindow(pathName: string = '', width: number = 1280, height: 
       })
     }, 0);
   })
+
+  // 'resized' 只在 macOS 触发，Windows 必须用 'resize'；加防抖避免拖拽期间狂写 store
+  let resizeTimer: NodeJS.Timeout | null = null;
+  childWindow.on('resize', () => {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (childWindow.isDestroyed()) return;
+      const [width, height] = childWindow.getSize();
+      const payload = { pathName, width, height };
+      BrowserWindow.getAllWindows().forEach(win => {
+        if (!win.isDestroyed()) win.webContents.send('child-window-resized', payload);
+      });
+    }, 300);
+  });
+  childWindow.on('closed', () => {
+    if (resizeTimer) clearTimeout(resizeTimer);
+  });
 
   childWindow.webContents.on('dom-ready', () => {
     disableMouseNavigation(childWindow);
@@ -243,8 +266,8 @@ ipcMain.on("message", (event, message) => {
   console.log(message);
 });
 
-ipcMain.on("open-child-window", (event, path) => {
-  createChildWindow(path, 400, 800)
+ipcMain.on("open-child-window", (event, path, width, height) => {
+  createChildWindow(path, width || 400, height || 800)
 });
 
 ipcMain.on("window-action", (event, action, pathName) => {

@@ -28,39 +28,7 @@
                         </tr>
                     </template>
                 </template>
-                <template v-if="timeTriggers?.length">
-                    <div class="row ai-c jc-sb drag">
-                        <span class="fs-0 no-drag" @click="minimize" style="cursor: pointer;"  @mouseenter="handleIgnoreMouse(false)">加班</span>
-                        <div class="row ai-c  no-drag" v-if="!isMinimize">
-                            <el-switch v-model="isShowTimeTriggers"></el-switch>
-                        </div>
-                    </div>
-                    
-                    <template v-if="!isShowTimeTriggers">
-                        <div class="col jc-c ai-c" style="font-size: 24px;">
-                            <div>剩余加班时间</div>
-                            <div>{{ formatResetTime(miteInteractionStore.resetTime) }}</div>
-                        </div>
-                        <div class="row fw-w work-add-box">
-                            <div v-for="triggerItem in timeTriggers" class="trigger-item work fs-0 row ai-c">
-                                <div class="row ai-c flex1">
-                                    <div class="gift-image">
-                                        <img :src="getGiftInfo(triggerItem.keywords)?.imgUrl" alt=""  >
-                                    </div>
-                                    <div class="flex1">
-                                        <div class="gift-name">{{getGiftInfo(triggerItem.keywords)?.name}}</div>
-                                        <div>{{ getGiftAction(triggerItem) }}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="time-message-box col jc-c">
-                            <div v-for="message in miteInteractionStore.workTimeMessageList.splice(0, 3)">
-                                {{ message }}
-                            </div>
-                        </div>
-                    </template>
-                </template>
+
             </tbody>
         </table>
         <!-- <div v-for="triggerItem in current?.actions" class="row ai-c trigger-item">
@@ -75,7 +43,7 @@
 import { useRoute } from 'vue-router';
 import { useMITEInteractionStore } from '../../../store/miteInteraction';
 import { useSettingsHikeStore } from '../../../store/settingsHike';
-import { gameTypeOptions, timeUnitOptions, formatResetTime } from '../../../utils';
+import { gameTypeOptions } from '../../../utils';
 import { TriggerType } from '../../../typings/types';
 import { computed, inject, ref, watch } from 'vue';
 
@@ -99,11 +67,7 @@ const getGiftInfo = (keywords: string) => {
 const gameTriggers = computed(()  => {
     return current?.actions.filter(e => e.type == TriggerType.GAME)
 })
-const timeTriggers = computed(()  => {
-    return current?.actions.filter(e => e.type == TriggerType.TIME)
-})
 const  isShowGameTriggers = ref(false)
-const  isShowTimeTriggers = ref(false)
 const getGiftAction = (triggerItem: any) => {   
     if(triggerItem.type == TriggerType.GAME){
         let targetGame = gameTypeOptions.find(gameType => miteInteractionStore.currentGameType  == gameType.value)
@@ -113,9 +77,8 @@ const getGiftAction = (triggerItem: any) => {
                 return targetAction.label
             }
         }
-    } else {
-        return triggerItem.timeIsRandom ? `${triggerItem.timeRandomMin}S~${triggerItem.timeRandomMax}S` : (triggerItem.timeValue > 0 ? '+' : '') +triggerItem.timeValue + timeUnitOptions.find(e => e.value == triggerItem.timeUnit)?.label
     }
+    return ''
 }
 const settingsHikeStore = useSettingsHikeStore()
 const settingStore = settingsHikeStore.getCurrentPathSetting(route)

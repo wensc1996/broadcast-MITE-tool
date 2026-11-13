@@ -1,8 +1,11 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import Home from '../pages/Home/index.vue'
+import TriggerPage from '../pages/Home/TriggerPage.vue'
+import OvertimePage from '../pages/Home/OvertimePage.vue'
 import Login from '../pages/Login/index.vue'
 import ChatList from '../pages/ChildWindow/ChatList/index.vue'
 import GameTriggerWindow from '../pages/ChildWindow/GameTriggerWindow/index.vue'
+import OvertimeWindow from '../pages/ChildWindow/OvertimeWindow/index.vue'
 import MainLayout from '../pages/Layout/MainLayout.vue'
 import ChildLayout from '../pages/Layout/ChildLayout.vue'
 const routes = [
@@ -26,6 +29,22 @@ const routes = [
             },
             component: Home,
         }, 
+        {
+            path: 'Trigger',
+            name: 'Trigger',
+            meta: {
+                isInWhite: true
+            },
+            component: TriggerPage,
+        },
+        {
+            path: 'Overtime',
+            name: 'Overtime',
+            meta: {
+                isInWhite: true
+            },
+            component: OvertimePage,
+        },
         {
             path: 'Login',
             name: 'Login',
@@ -58,6 +77,14 @@ const routes = [
                 isInWhite: true
             },
             component: GameTriggerWindow,
+        },  {
+            path: 'OvertimeWindow',
+            name: 'OvertimeWindow',
+            meta: {
+                title: '加班触发',
+                isInWhite: true
+            },
+            component: OvertimeWindow,
         }]
     },
 ]

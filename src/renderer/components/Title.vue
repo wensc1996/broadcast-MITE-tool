@@ -2,41 +2,46 @@
     <div Title>
         <div class="row ai-c window-action jc-sb drag">
             <div class="left row ai-c">
-                <div class="title">{{title ?? 'wensc-直播互动工具'}}</div>
+                <div class="title">{{title ?? 'MITE 直播互动工具'}}</div>
                 <div class="op-btns row ai-c no-drag" v-if="windowActions?.includes('main')">
-                    <img src="../assets/icons/refresh-icon.png" title="刷新" alt="" class="zip-icon" @click="refresh" />
-                    <img src="../assets/icons/delete-icon.png" title="清除缓存数据" alt="清除缓存数据" class="zip-icon"
-                        @click="clearLocalStroage" style="margin: 0 10px" />
-                    <img src="../assets/icons/logout-icon.png" title="退出登录" alt="退出登录" class="zip-icon" @click="close" />
+                    <img src="../assets/icons/refresh-icon.png" title="刷新" alt="" aria-label="刷新" role="button" tabindex="0"
+                        class="zip-icon" @click="refresh" @keyup.enter="refresh" />
+                    <img src="../assets/icons/delete-icon.png" title="清除缓存数据" alt="" aria-label="清除缓存数据" role="button" tabindex="0"
+                        class="zip-icon" @click="clearLocalStroage" @keyup.enter="clearLocalStroage" style="margin: 0 10px" />
+                    <img src="../assets/icons/logout-icon.png" title="退出登录" alt="" aria-label="退出登录" role="button" tabindex="0"
+                        class="zip-icon" @click="close" @keyup.enter="close" />
                 </div>
             </div>
             <div class="right no-drag row ai-c">
-                <img src="../assets/icons/dev-icon.png" alt="" class="dev-icon" @click="openDevTool" v-if="devShow" />
+                <img src="../assets/icons/dev-icon.png" alt="" aria-label="开发者工具" role="button" tabindex="0"
+                    class="dev-icon" @click="openDevTool" @keyup.enter="openDevTool" v-if="devShow" />
                 <div class="skin row ai-c"  v-if="windowActions?.includes('child')">
-                    <!-- <img src="../assets/icons/zip-icon.png" title="折叠" alt="" class="zip-icon" @click="toggleSmaller" /> -->
-                    <img src="../assets/icons/lock-icon.png" title="层叠置前" v-if="currentSettings.onTop" alt="置于最前"
-                        class="lock-icon" @click="toggleOnTop" />
-                    <img src="../assets/icons/unlock-icon.png" title="正常层叠" v-else alt="" class="lock-icon"
-                        @click="toggleOnTop" />
+                    <img src="../assets/icons/lock-icon.png" title="取消置顶" alt="" aria-label="取消置顶" role="button" tabindex="0"
+                        v-if="currentSettings.onTop" class="lock-icon" @click="toggleOnTop" @keyup.enter="toggleOnTop" />
+                    <img src="../assets/icons/unlock-icon.png" title="窗口置顶" alt="" aria-label="窗口置顶" role="button" tabindex="0"
+                        v-else class="lock-icon" @click="toggleOnTop" @keyup.enter="toggleOnTop" />
                     <el-tooltip effect="dark" placement="bottom" :visible="visibleBackgroundSetting">
                         <template #content>
                             <div class="opcity-bar" >
                                 <el-color-picker v-model="currentSettings.backgroundColor" show-alpha />
                             </div>
                         </template>
-                        <img src="../assets/icons//skin-icon.png" title="背景" alt="" srcset="" class="skin-icon"
-                            @click="toggleVisiable" />
+                        <img src="../assets/icons//skin-icon.png" title="背景" alt="" aria-label="背景颜色" role="button" tabindex="0"
+                            class="skin-icon" @click="toggleVisiable" @keyup.enter="toggleVisiable" />
                     </el-tooltip>
                 </div>
                 <div class="size-btn row ai-c">
-                    <el-icon color="#fff" @click="minimize" class="window-action-item" title="最小化"  v-if="windowActions?.includes('min')">
+                    <el-icon color="#fff" @click="minimize" @keyup.enter="minimize" role="button" tabindex="0"
+                        aria-label="最小化" class="window-action-item" title="最小化" v-if="windowActions?.includes('min')">
                         <Minus />
                     </el-icon>
-                    <el-icon color="#fff" @click="maximize" class="window-action-item" title="最大化"
+                    <el-icon color="#fff" @click="maximize" @keyup.enter="maximize" role="button" tabindex="0"
+                        aria-label="最大化" class="window-action-item" title="最大化"
                         v-if="!currentSettings.smaller && windowActions?.includes('max')">
                         <FullScreen />
                     </el-icon>
-                    <el-icon color="#fff" @click="close" v-if="windowActions?.includes('close')" class="window-action-item" title="退出">
+                    <el-icon color="#fff" @click="close" @keyup.enter="close" role="button" tabindex="0"
+                        aria-label="退出" v-if="windowActions?.includes('close')" class="window-action-item is-close" title="退出">
                         <Close />
                     </el-icon>
                 </div>
@@ -45,20 +50,15 @@
     </div>
 </template>
 <script lang="ts" setup>
-import { inject, ref, defineProps, watch } from "vue";
+import { ref, defineProps, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useRouter, useRoute } from "vue-router";
 import { logoutApi, refreshLoginTokenTime } from "../api/commonApi";
-
 import { useUserInfoStore } from "../store/userInfo";
 import { useSettingsHikeStore } from "../store/settingsHike";
-import { useMITEInteractionStore } from "../store/miteInteraction";
-import { useBroadcastRoomMessage } from "../store/broadcastRoomMessage";
-const miteInteractionStore = useMITEInteractionStore()
-const settingsHikeStore  = useSettingsHikeStore()
-const broadcastRoomMessageStore = useBroadcastRoomMessage()
 
 const userInfoStore = useUserInfoStore();
+const settingsHikeStore  = useSettingsHikeStore()
 const router = useRouter();
 const route = useRoute();
 const props = defineProps<{
@@ -120,7 +120,7 @@ const maximize = () => {
     window.electronAPI.windowAction("maximize", route.path as string);
 };
 const close = () => {
-    if(route.name == 'Home'){
+    if(route.path.startsWith('/Main/') && route.name != 'Login'){
         ElMessageBox.confirm("确定退出吗？", "提示", {
             confirmButtonText: "确认",
             cancelButtonText: "取消",
@@ -151,6 +151,7 @@ const openDevTool = () => {
 };
 let timer = null;
 const refreshAliveTime = () => {
+    if (timer) return;
     timer = setInterval(() => {
     refreshLoginTokenTime(userInfoStore).then((res: any) => {
       if (res.code == 0) {
@@ -162,20 +163,13 @@ const refreshAliveTime = () => {
   }, 30 *  60 * 1000);
 };
 watch(route, (route) => {
-    if(route.name == 'Home') {
+    if(route.path.startsWith('/Main/') && route.name != 'Login') {
         refreshAliveTime()
     }
 } ,{ immediate: true })
-// const toggleSmaller = () => {
-//     settingStore.smaller = !settingStore.smaller;
-//     if (settingStore.smaller) {
-//         window.electronAPI.setSize([400, 600]);
-//     } else {
-//         window.electronAPI.sizeStore();
-//     }
-// };
 </script>
 <style lang="less">
+/* 子窗口沿用原有标题栏样式，保持完全不变 */
 div[Title] {
     .left {
         padding: 0 5px;
@@ -225,6 +219,102 @@ div[Title] {
 
     .opcity-bar {
         padding: 20px 0;
+    }
+}
+
+/* 主窗口：整站设计系统覆盖（子窗口不受影响） */
+body.window-main div[Title] {
+    .window-action {
+        height: 40px;
+        min-height: 40px;
+        padding: 0 var(--ui-space-3);
+        box-sizing: border-box;
+        background-color: transparent;
+        border-bottom: 1px solid var(--ui-border);
+        color: var(--ui-text);
+
+        .window-action-item {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border-radius: var(--ui-radius-sm);
+            color: var(--ui-text-secondary);
+            transition: background-color var(--ui-transition), color var(--ui-transition);
+
+            &:hover {
+                background-color: var(--ui-surface-hover);
+                color: var(--ui-text);
+            }
+
+            &.is-close:hover {
+                background-color: rgba(242, 109, 109, 0.16);
+                color: var(--ui-danger);
+            }
+        }
+    }
+
+    .left {
+        padding: 0;
+
+        .title {
+            margin-right: var(--ui-space-4);
+            font-size: var(--ui-font-sm);
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            color: var(--ui-text);
+        }
+    }
+
+    .zip-icon,
+    .lock-icon,
+    .skin-icon,
+    .dev-icon {
+        border-radius: var(--ui-radius-sm);
+        transition: background-color var(--ui-transition);
+    }
+
+    .zip-icon {
+        width: 16px;
+        height: 16px;
+        padding: 6px;
+    }
+
+    .zip-icon:hover,
+    .lock-icon:hover,
+    .skin-icon:hover,
+    .dev-icon:hover {
+        background-color: var(--ui-surface-hover);
+    }
+
+    .dev-icon {
+        width: 18px;
+        height: 18px;
+        margin-right: var(--ui-space-3);
+        padding: 4px;
+    }
+
+    .lock-icon {
+        width: 16px;
+        height: 16px;
+        padding: 8px;
+    }
+
+    .skin-icon {
+        width: 18px;
+        height: 18px;
+        padding: 4px;
+    }
+
+    .opcity-bar {
+        padding: var(--ui-space-2) 0;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: 2px;
     }
 }
 </style>

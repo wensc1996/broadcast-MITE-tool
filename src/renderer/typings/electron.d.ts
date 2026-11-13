@@ -36,7 +36,7 @@ export default interface ElectronApi {
   setOpcity: (opacity: number) => void;
   setIgnoreMouseEvent: (ignore: boolean, options: IgnoreMouseEventsOptions, path: string) => void;
   setSize: (size: number[]) => void;
-  openChildWindow: (path: string) => void;
+  openChildWindow: (path: string, width?: number, height?: number) => void;
   sizeStore: () => void;
   openDevTool: (routePath: string) => void;
   openDouyinWindow: (url: string) => void;
@@ -55,6 +55,10 @@ export default interface ElectronApi {
     remaining: number;
     reason?: string;
   }>;
+  onChildWindowClosed: (cb: (pathName: string) => void) => void;
+  onChildWindowResized: (
+    cb: (data: { pathName: string; width: number; height: number }) => void
+  ) => void;
 }
 
 declare global {

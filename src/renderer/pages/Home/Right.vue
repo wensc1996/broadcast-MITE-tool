@@ -11,10 +11,10 @@
                 </div>
                 <div class="message-box-content selectable">
                     <div v-for="item in livePlayers.playerList" class="message-content-item row ai-c">
-                        <img :src="item.user.avatar_thumb.url_list[0]" alt="" height="32" style="border-radius: 50%;margin-right: 5px;">
+                        <img :src="item.user.avatar_thumb.url_list[0]" alt="" class="audience-avatar">
                         <span class="nickname fs-0">{{ item.user.nickname }}</span>
                         <img v-for="img in item.user.badge_image_list_v2.filter(p => p.image_type != 7)" 
-                            :src="img.url_list[0]" alt="" :height="14" style="margin:0 2px;">
+                            :src="img.url_list[0]" alt="" class="badge-img">
                     </div>
                 </div>
             </div>
@@ -113,90 +113,5 @@ function getChatType(type: string): number {
 </script>
 
 <style lang="less" scoped>
-.r-box {
-    color: #fff;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-
-    .mess-box {
-        width: 100%;
-    }
-}
-
-.mess-h {
-    user-select: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 100%;
-    height: 36px;
-    background-color: #fff;
-    position: relative;
-    box-shadow: 0px 1px 0px 0px #e6e6e6, 0 3px 6px 0px rgba(255, 255, 255, 0.3);
-
-    .mess-h-tool {
-        display: flex;
-        position: absolute;
-        top: 50%;
-        left: 0;
-        transform: translateY(-50%);
-        margin-left: 12px;
-
-        .mess-h-tool-item {
-            display: inline-block;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            border: 1px solid #ccc;
-            margin: 0 5px;
-        }
-
-        .mess-h-r {
-            background-color: #fb625f;
-        }
-
-        .mess-h-y {
-            background-color: #ffbe40;
-        }
-
-        .mess-h-g {
-            background-color: #30cd46;
-        }
-    }
-
-    .mess-h-t {
-        color: #7a7b78;
-        font-weight: bold;
-    }
-}
-
-.message-box-content {
-    height: 200px;
-    overflow-y: auto;
-
-    .message-content-item {
-        padding: 5px 0;
-
-        .nickname {
-            color: red;
-        }
-
-        .gift-text {
-            color: #ffbe40;
-            word-break: break-all;
-        }
-
-        .gift-image {
-            height: 24px;
-            width: 24px;
-            transform: translateY(5px);
-        }
-
-        .gift {
-            word-wrap: break-word;
-        }
-    }
-}
+@import '../../assets/styles/messageBox.less';
 </style>

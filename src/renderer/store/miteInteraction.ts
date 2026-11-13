@@ -13,6 +13,7 @@ export const useMITEInteractionStore = defineStore('miteInteraction', {
         currentGameType: gameTypeOptions[0].value,
         giftOptions: [] as Array<any>,
         isOpenTriggerWindow: false,
+        isOpenOvertimeWindow: false,
         resetTime: 0,
         workTimeMessageList: [] as Array<any>,
         gameWithActions: gameTypeOptions.map(e => {
@@ -50,6 +51,6 @@ export const useMITEInteractionStore = defineStore('miteInteraction', {
         }
     },
     persist: {
-        omit: ['pushWSStatus', 'pushWSSocket', 'isOpenTriggerWindow', 'workTimeMessageList'],
+        omit: ['pushWSStatus', 'pushWSSocket', 'isOpenTriggerWindow', 'isOpenOvertimeWindow', 'workTimeMessageList'],
     },
 })

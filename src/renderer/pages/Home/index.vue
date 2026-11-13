@@ -1,77 +1,255 @@
 <template>
-    <div Home>
-        <div class="row jc-sb ai-c">
-            <div class="control-btn-left">
-                <div class="user-info-item">账号：{{ userInfoStore.account }}</div>
-            </div>
-            <div class="control-btn-right">
-                <div v-if="userInfoStore" class="user-info">
-                    
-                    <div class="user-info-item">
-                        开始时间：{{ formatDate(new Date(userInfoStore.start_date)) }} 结束时间：{{
-                            formatDate(new Date(userInfoStore.end_date))
-                        }}
-                    </div>
+    <div Home class="ui-page">
+        <header class="ui-page-header">
+            <div>
+                <h1 class="ui-page-title">直播间控制台</h1>
+                <div class="ui-page-subtitle">
+                    账号 {{ userInfoStore.account }} · 有效期 {{ formatDate(new Date(userInfoStore.start_date)) }} 至 {{ formatDate(new Date(userInfoStore.end_date)) }}
                 </div>
             </div>
-        </div>
-        <el-divider/>
-        <div class="main row jc-sb">
-            <div class="left flex1 fs-0">
-                <MITEInteraction></MITEInteraction>
-            </div>
-            <div class="right flex1 fs-0">
-                <Left></Left>
+            <span class="ui-status" :class="statusInfo.cls" role="status">{{ statusInfo.text }}</span>
+        </header>
+
+        <div class="main row">
+            <section class="left flex1 fs-0" aria-label="直播间配置与信息">
+                <div class="ui-panel">
+                    <h2 class="ui-section-title">直播间配置</h2>
+                    <label class="field-label" for="room-num">房间号</label>
+                    <div class="room-row" :class="{ 'is-error': broadcastRoomMessage.rnFlag }">
+                        <el-input
+                            id="room-num"
+                            v-model="broadcastRoomMessage.roomNum"
+                            placeholder="请输入 8-12 位房间号"
+                            aria-describedby="room-hint"
+                            @keydown.enter="gotoConnect"
+                        />
+                        <el-button type="primary" @click="gotoConnect"
+                            :loading="broadcastRoomMessage.connectCode == -100"
+                            :disabled="broadcastRoomMessage.connectCode == 200">连接</el-button>
+                        <el-tooltip v-if="isDev"
+                            content="清除抖音用户信息（登录 Cookie）与房间缓存，用于重新验证登录流程" placement="top">
+                            <el-button type="warning" plain @click="onClearDouyinUserInfo">清除登录</el-button>
+                        </el-tooltip>
+                    </div>
+                    <p class="ui-hint" id="room-hint">输入房间号后按回车可直接连接；连接前会先完成抖音登录与数据初始化。</p>
+                    <div v-if="broadcastRoomMessage.rnFlag" class="ui-notice is-warning" role="alert">
+                        请输入正确的房间号（8-12 位数字）
+                    </div>
+                    <div v-if="stageText" class="ui-notice is-warning" role="status">
+                        <span>{{ stageText }}</span>
+                        <div class="ui-toolbar" v-if="liveState.stage === 'login'">
+                            <el-button size="small" @click="openDouyinLogin">打开登录窗口</el-button>
+                            <el-button size="small" @click="cancelLoginWait">取消</el-button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ui-panel">
+                    <h2 class="ui-section-title">直播间信息</h2>
+                    <div v-if="hasRoomInfo" class="room-info">
+                        <div class="room-profile">
+                            <img :src="broadcastRoomMessage.roomAvatar" :alt="broadcastRoomMessage.roomTitle + ' 头像'" />
+                            <div>
+                                <div class="room-name">{{ broadcastRoomMessage.roomTitle }}</div>
+                                <div class="ui-hint">实时统计数据</div>
+                            </div>
+                        </div>
+                        <div class="metric-grid">
+                            <div class="metric" v-for="metric in roomMetrics" :key="metric.label">
+                                <span class="metric__label">{{ metric.label }}</span>
+                                <span class="metric__value ui-metric">{{ metric.value ?? '--' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div v-else class="ui-empty">
+                        <span>尚未连接直播间</span>
+                        <span>填写房间号并点击「连接」后显示实时数据</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="right flex1 fs-0" aria-label="实时消息">
+                <div class="right-top">
+                    <h2 class="ui-section-title">实时消息</h2>
+                    <el-button size="small" plain @click="toggleChatListWindow">
+                        {{ broadcastRoomMessage.isOpenChatListWindow ? '关闭' : '开启' }}独立窗口
+                    </el-button>
+                </div>
                 <Right></Right>
-            </div>
+            </section>
         </div>
     </div>
 </template>
+
 <script setup lang="ts">
-import Left from "./Left.vue";
-import Right from "./Right.vue";
-import MITEInteraction from './MITEInteraction.vue'
+import Right from './Right.vue';
+import { computed } from 'vue';
+import { ElMessage } from 'element-plus';
+import { formatDate } from '../../utils/index';
+import { useBroadcastRoomMessage } from '../../store/broadcastRoomMessage';
+import { useUserInfoStore } from '../../store/userInfo';
 import {
-    formatDate
-} from "../../utils/index";
-import { useSettingsHikeStore } from "../../../renderer/store/settingsHike";
-import { useRoute } from "vue-router";
-const route = useRoute()
-const settingStore = useSettingsHikeStore().getCurrentPathSetting(route);
-import { useUserInfoStore } from '../../store/userInfo'
-import { provide } from "vue";
+  cancelLoginWait,
+  clearDouyinUserInfo,
+  gotoConnect,
+  liveState,
+  openDouyinLogin,
+  toggleChatListWindow,
+} from '../../services/liveService';
 
-const userInfoStore = useUserInfoStore()
+const broadcastRoomMessage = useBroadcastRoomMessage();
+const userInfoStore = useUserInfoStore();
+const isDev = import.meta.env.DEV;
 
-provide('parent', {})
+const statusInfo = computed(() => {
+    switch (broadcastRoomMessage.connectCode) {
+        case 200: return { text: '连接成功', cls: 'is-success' };
+        case 400: return { text: '连接失败', cls: 'is-error' };
+        case -100: return { text: '连接中…', cls: 'is-loading' };
+        default: return { text: '未连接', cls: 'is-idle' };
+    }
+});
 
+const hasRoomInfo = computed(() => broadcastRoomMessage.connectCode !== 100);
+
+const roomMetrics = computed(() => [
+    { label: '主播粉丝数', value: broadcastRoomMessage.followCount },
+    { label: '累计观看', value: broadcastRoomMessage.totalUserCount },
+    { label: '在线观众', value: broadcastRoomMessage.memberCount },
+    { label: '点赞数', value: broadcastRoomMessage.likeCount },
+]);
+
+const stageText = computed(() => {
+    switch (liveState.stage) {
+        case 'login': return '第 1 步：请在抖音窗口完成登录，登录完成前不会获取任何消息';
+        case 'init': return '第 2 步：登录完成，正在初始化房间数据…';
+        case 'failed': return '连接未完成，请检查登录状态后重新点「连接」';
+        default: return '';
+    }
+});
+
+const onClearDouyinUserInfo = async () => {
+    const result = await clearDouyinUserInfo();
+    if (result.ok && result.remaining === 0) {
+        ElMessage.success(`已清除 ${result.removed} 条抖音 Cookie，请重新点「连接」验证登录流程`);
+    } else {
+        ElMessage.warning(`已清除 ${result.removed} 条，仍有 ${result.remaining} 条残留 ${result.reason ?? ''}`);
+    }
+};
 </script>
 
 <style scoped lang="less">
 div[Home] {
-    .user-info {
-        margin-top: 5px;
-        padding: 5px;
-        border: 1px solid #eee;
-
-        .user-info-item {
-            line-height: 20px;
-        }
-    }
-
     .main {
-        .left {
-            padding: 0 10px;
-            margin-top: 30px;
-        }
+        gap: var(--ui-space-4);
+    }
 
-        .right {
-            padding: 0 10px;
-        }
+    .left {
+        display: flex;
+        flex-direction: column;
+        gap: var(--ui-space-4);
+        min-width: 0;
+    }
 
-        .control-btn-right {
-            padding: 0 10px;
+    .right {
+        padding: 0;
+        min-width: 0;
+
+        .right-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--ui-space-2);
+            margin-bottom: var(--ui-space-2);
+
+            .ui-section-title { margin: 0; }
         }
     }
+}
+
+.field-label {
+    display: block;
+    font-size: var(--ui-font-xs);
+    color: var(--ui-text-secondary);
+    margin-bottom: var(--ui-space-2);
+}
+
+.room-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    flex-wrap: wrap;
+
+    :deep(.el-input) { flex: 1 1 180px; min-width: 140px; }
+    :deep(.el-button) { flex-shrink: 0; }
+}
+
+.ui-hint {
+    margin: var(--ui-space-2) 0 0;
+}
+
+.ui-notice {
+    margin-top: var(--ui-space-3);
+    flex-direction: column;
+    align-items: flex-start;
+
+    .ui-toolbar { margin-top: var(--ui-space-2); }
+}
+
+.room-profile {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-3);
+    padding-bottom: var(--ui-space-4);
+    border-bottom: 1px solid var(--ui-border);
+
+    img {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 1px solid var(--ui-border-strong);
+    }
+
+    .room-name {
+        font-size: var(--ui-font-md);
+        font-weight: 600;
+        color: var(--ui-text);
+    }
+}
+
+.metric-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ui-space-3);
+    margin-top: var(--ui-space-4);
+}
+
+.metric {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-1);
+    padding: var(--ui-space-3);
+    background: var(--ui-surface-raised);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-sm);
+
+    &__label {
+        font-size: var(--ui-font-xs);
+        color: var(--ui-text-muted);
+    }
+
+    &__value {
+        font-size: var(--ui-font-lg);
+    }
+}
+
+@media (max-width: 1024px) {
+    div[Home] .main { flex-direction: column; }
+    .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+    .metric-grid { grid-template-columns: 1fr; }
 }
 </style>
