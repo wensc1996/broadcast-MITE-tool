@@ -13,20 +13,12 @@
             </thead>
             <tbody>
                 <template v-if="gameTriggers?.length">
-                    <div class="row ai-c jc-sb drag">
-                        <span class="fs-0 no-drag" @click="minimize" style="cursor: pointer;"  @mouseenter="handleIgnoreMouse(false)">游戏</span>
-                        <div class="row ai-c no-drag" v-if="!isMinimize">
-                            <el-switch v-model="isShowGameTriggers"></el-switch>
-                        </div>
-                    </div>
-                    <template v-if="!isShowGameTriggers">
-                        <tr v-for="triggerItem in gameTriggers" class="trigger-item row ai-c jc-c">
-                            <td class="gift-image row ai-c jc-c"><img :src="getGiftInfo(triggerItem.keywords)?.imgUrl" alt=""  ></td>
-                            <!-- <td class="gift-name row ai-c jc-c"><span >{{getGiftInfo(triggerItem.keywords)?.name}}</span></td> -->
-                            <td class="action-name row ai-c jc-c"><span >{{ getGiftAction(triggerItem) }}</span></td>
-                            <td class="player-name row ai-c jc-c"><span >{{ triggerItem.playerName }}</span></td>
-                        </tr>
-                    </template>
+                    <tr v-for="triggerItem in gameTriggers" class="trigger-item row ai-c jc-c">
+                        <td class="gift-image row ai-c jc-c"><img :src="getGiftInfo(triggerItem.keywords)?.imgUrl" alt=""  ></td>
+                        <!-- <td class="gift-name row ai-c jc-c"><span >{{getGiftInfo(triggerItem.keywords)?.name}}</span></td> -->
+                        <td class="action-name row ai-c jc-c"><span >{{ getGiftAction(triggerItem) }}</span></td>
+                        <td class="player-name row ai-c jc-c"><span >{{ triggerItem.playerName }}</span></td>
+                    </tr>
                 </template>
 
             </tbody>
@@ -45,11 +37,11 @@ import { useMITEInteractionStore } from '../../../store/miteInteraction';
 import { useSettingsHikeStore } from '../../../store/settingsHike';
 import { gameTypeOptions } from '../../../utils';
 import { TriggerType } from '../../../typings/types';
-import { computed, inject, ref, watch } from 'vue';
+import { computed } from 'vue';
 
 const route = useRoute()
 const miteInteractionStore = useMITEInteractionStore()
-let current = miteInteractionStore.getCurrentGameActions()
+const current = computed(() => miteInteractionStore.getCurrentGameActions())
 
 const channel = new BroadcastChannel('windowSync');
 channel.addEventListener('message', (event) => {
@@ -65,9 +57,8 @@ const getGiftInfo = (keywords: string) => {
     }
 }
 const gameTriggers = computed(()  => {
-    return current?.actions.filter(e => e.type == TriggerType.GAME)
+    return current.value?.actions.filter(e => e.type == TriggerType.GAME)
 })
-const  isShowGameTriggers = ref(false)
 const getGiftAction = (triggerItem: any) => {   
     if(triggerItem.type == TriggerType.GAME){
         let targetGame = gameTypeOptions.find(gameType => miteInteractionStore.currentGameType  == gameType.value)
@@ -93,12 +84,6 @@ const handleIgnoreMouse = (flag: boolean) => {
         window.electronAPI.setIgnoreMouseEvent(false, { forward: true }, route.path);
     }
 };
-const  toggleTitle = inject<Function>('toggleTitle')
-const isMinimize = ref(false)
-const minimize = () => {
-    isMinimize.value = !isMinimize.value
-    toggleTitle && toggleTitle()
-}
 // const channel = new BroadcastChannel('windowSync');
 // channel.addEventListener('message', (event) => {
 //     if (event.data.type === 'update-game-trigger') {
@@ -110,7 +95,7 @@ const minimize = () => {
 <style lang="less">
 div[TriggerWindow]{
     .time-message-box{
-        height: 80px;
+        height: 110px;
         padding: 5px;
         border-radius: 5px;
         border: 1px solid rgba(255,255,255,0.1);

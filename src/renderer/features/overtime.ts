@@ -40,11 +40,16 @@ const feature: LiveFeature = {
       timeTotal = unit * ctx.giftCount;
     }
     store.resetTime += timeTotal;
-    store.workTimeMessageList.unshift(
-      `${formatDate(new Date(), 'hh:mm:ss')}[${ctx.base.nickname}]：${
-        timeTotal > 0 ? '增加了' + formatResetTime(timeTotal) : '减少了' + formatResetTime(-timeTotal)
-      }`
-    );
+    store.workTimeMessageList.unshift({
+      time: formatDate(new Date(), 'hh:mm:ss'),
+      nickname: ctx.base.nickname,
+      giftName: ctx.giftName,
+      giftCount: ctx.giftCount,
+      positive: timeTotal > 0,
+      changeText: timeTotal > 0
+        ? '增加了' + formatResetTime(timeTotal)
+        : '减少了' + formatResetTime(-timeTotal),
+    });
     if (store.resetTime < 0) store.resetTime = 0;
   },
 };

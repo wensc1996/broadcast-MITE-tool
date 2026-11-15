@@ -30,7 +30,7 @@
                         <div class="row ai-c">
                             <el-switch v-model="miteInteractionStore.isPushMessageToGame" size="large"
                                 active-text="开启" inactive-text="关闭" aria-label="消息推送开关" />
-                            <span class="ui-status" :class="pushStatusInfo.cls">{{ pushStatusInfo.text }}</span>
+                            <span class="ui-status push-status" :class="pushStatusInfo.cls">{{ pushStatusInfo.text }}</span>
                         </div>
                     </el-form-item>
 
@@ -42,11 +42,11 @@
                         <p class="ui-hint">@a 表示全部玩家；wensc,lucy 表示指定玩家；@a-wensc,lucy 表示排除指定玩家</p>
                     </el-form-item>
 
-                    <el-form-item label="MITE 版本" prop="currentGameType" :rules="{
+                    <el-form-item label="MITE 版本" prop="currentGameType" class="version-form-item" :rules="{
                         required: true, trigger: 'change', message: '请选择 MITE 版本',
                     }">
                         <el-select placeholder="请选择版本" v-model="miteInteractionStore.currentGameType"
-                            class="suffix-button" aria-label="MITE 版本">
+                            class="suffix-button version-select" aria-label="MITE 版本">
                             <el-option v-for="item in gameTypeOptions" :key="item.value" :label="item.label"
                                 :value="item.value" />
                         </el-select>
@@ -109,7 +109,14 @@ div[TriggerPage] {
     .form-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
         gap: var(--ui-space-3) var(--ui-space-6);
+
+        // MITE 版本：label 与下拉框保持同一行，避免被同行提示文字撑高后挤到下一行
+        :deep(.version-form-item) {
+            .el-form-item__content { flex-wrap: nowrap; min-width: 0; }
+            .version-select { flex: 1; min-width: 0; width: 100%; }
+        }
     }
 
     .push-row {
@@ -121,6 +128,9 @@ div[TriggerPage] {
     }
 
     .ui-hint { margin: var(--ui-space-1) 0 0; }
+
+    // 消息推送状态徽章：收紧上下 padding，避免该行 cell 过高
+    .push-status { padding-top: 0; padding-bottom: 0; }
 
     :deep(.el-form-item) { margin-bottom: var(--ui-space-3); }
     :deep(.el-form-item:last-child) { margin-bottom: 0; }

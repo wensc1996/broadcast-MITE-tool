@@ -19,7 +19,7 @@
                             @click="removeDomain(trigger)">删除</el-button>
                     </div>
 
-                    <el-form-item label="接收玩家" :prop="'t_' + trigger.key + '_p'" :rules="makeRules(trigger)">
+                    <el-form-item v-if="isGame" label="接收玩家" :prop="'t_' + trigger.key + '_p'" :rules="makeRules(trigger)">
                         <el-input v-model="trigger.playerNameTemp"
                             :disabled="isGame && trigger.action == 'random'" class="suffix-button"
                             @blur="confirmGiftPlayerName(trigger)" placeholder="@a 表示全部玩家"
@@ -33,7 +33,7 @@
                                     :options="miteInteractionStore.giftOptions"
                                     :props="{ label: 'name', value: 'name' }" aria-label="礼物关键字">
                                     <template #default="{ item }">
-                                        <span>{{ item.name }} · {{ item.diamond_count }}</span>
+                                        <span>{{ item.name }} · {{ item.diamond_count }}钻</span>
                                     </template>
                                 </el-select-v2>
                             </div>
@@ -157,14 +157,15 @@ const removeDomain = async (item: any) => {
 };
 
 const addDomain = () => {
+    const isOvertime = !isGame.value;
     getActions().push({
         type: type.value,
         key: Date.now() + String(Math.round(Math.random() * 10000)),
         sourceType: 'gift',
         keywords: '',
         action: '',
-        playerNameTemp: miteInteractionStore.playerNameConfirm,
-        playerName: miteInteractionStore.playerNameConfirm,
+        playerNameTemp: isOvertime ? '@a' : miteInteractionStore.playerNameConfirm,
+        playerName: isOvertime ? '@a' : miteInteractionStore.playerNameConfirm,
         timeValue: 0,
         timeIsRandom: false,
         timeRandomMin: 0,
@@ -187,7 +188,7 @@ const validatePass = (trigger: any, callback: any) => {
     }
     if (trigger.sourceType === '') return callback(new Error('请选择来源类别'));
     if (trigger.keywords === '') return callback(new Error('请输入关键字'));
-    if (trigger.playerNameTemp === '') return callback(new Error('请输入接收玩家名称'));
+    if (isGame.value && trigger.playerNameTemp === '') return callback(new Error('请输入接收玩家名称'));
     callback();
 };
 

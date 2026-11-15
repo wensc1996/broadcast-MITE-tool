@@ -49,7 +49,7 @@
             </div>
             <ul v-else class="record-list">
                 <li v-for="(message, index) in miteInteractionStore.workTimeMessageList" :key="index">
-                    {{ message }}
+                    {{ formatRecord(message) }}
                 </li>
             </ul>
         </section>
@@ -70,11 +70,20 @@ import {
 
 const miteInteractionStore = useMITEInteractionStore();
 
+// 兼容历史字符串记录与新结构化记录
+const formatRecord = (item: any): string => {
+    if (!item || typeof item !== 'object') return String(item ?? '');
+    const base = `${item.time ? item.time + ' ' : ''}[${item.nickname}]：${item.changeText ?? ''}`;
+    return item.giftName ? `${base}（${item.giftName}×${item.giftCount}）` : base;
+};
+
 const openOvertimeWindow = () => {
   miteInteractionStore.isOpenOvertimeWindow = !miteInteractionStore.isOpenOvertimeWindow;
   if (miteInteractionStore.isOpenOvertimeWindow) {
+    startOvertime();
     openChildWindowWithSavedSize('/Child/OvertimeWindow');
   } else {
+    pauseOvertime();
     window.electronAPI.windowAction('close', '/Child/OvertimeWindow');
   }
 };

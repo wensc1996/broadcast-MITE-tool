@@ -253,8 +253,11 @@ body.window-main {
         outline-offset: 2px;
     }
 
-    // 输入框用 .is-focus 的低调边框表现焦点，不再叠加黄色外描边
-    :is(.el-input__wrapper, .el-textarea__inner, .el-input__inner):focus-visible {
+    // 输入框/下拉框用 .is-focus 的低调边框表现焦点，不再叠加黄色外描边
+    // 含 el-select-v2 模糊搜索框（.el-select-v2__wrapper / __input）与可搜索 select 的 .el-select__input
+    :is(.el-input__wrapper, .el-textarea__inner, .el-input__inner,
+        .el-select__wrapper, .el-select__input,
+        .el-select-v2__wrapper, .el-select-v2__input):focus-visible {
         outline: none;
     }
 

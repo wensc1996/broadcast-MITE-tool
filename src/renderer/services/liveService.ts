@@ -411,16 +411,18 @@ export function toggleChatListWindow(): void {
 function getGiftList(): void {
   getGiftListApi(627454899625).then((res: any) => {
     if (res.status_code == 0) {
-      miteStore.giftOptions = [];
+      const list: any[] = [];
       res.data.pages.forEach((page: any) => {
         page.gifts.forEach((giftItem: any) => {
-          miteStore.giftOptions.push({
+          list.push({
             name: giftItem.name,
             diamond_count: giftItem.diamond_count,
             imgUrl: giftItem.icon.url_list[0],
           });
         });
       });
+      list.sort((a, b) => a.diamond_count - b.diamond_count);
+      miteStore.giftOptions = list;
     }
   });
 }
@@ -462,7 +464,8 @@ export function installLiveRuntime(pinia: Pinia): void {
     }
     if (pathName.includes('OvertimeWindow')) {
       miteStore.isOpenOvertimeWindow = false;
-      plog('加班独立窗口已关闭，按钮状态已同步');
+      pauseOvertime();
+      plog('加班独立窗口已关闭，按钮状态已同步，计时已停止');
     }
   });
 

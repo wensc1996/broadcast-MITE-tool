@@ -9,7 +9,10 @@
                     <span class="mess-h-tool-item mess-h-y" v-if="broadcastRoomMessage.connectCode === 100"></span>
                     <span class="mess-h-tool-item mess-h-g" v-if="broadcastRoomMessage.connectCode === 200"></span>
                 </div>
-                <div class="mess-h-t">观众</div>
+                <div class="mess-h-t audience-title">
+                    <span>观众</span>
+                    <span class="audience-count">{{ broadcastRoomMessage.memberCount }} 人</span>
+                </div>
             </div>
             <div class="message-box-content selectable">
                 <div v-for="item in livePlayers.playerList" class="message-content-item row ai-c">
@@ -142,4 +145,17 @@ return f;
 
 <style lang="less" scoped>
 @import '../../../assets/styles/messageBox.less';
+
+.audience-title {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    .audience-count {
+        font-size: 12px;
+        font-weight: normal;
+        color: #cfd3cf;
+    }
+}
 </style>

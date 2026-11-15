@@ -22,16 +22,23 @@ const DEFAULT_PATH_SETTINGS: PathSetting[] = [{
     pathName: 'ChatList',
     smaller: false,
     opcity: 10,
-    backgroundColor: 'rgba(0,0,0,1)',
+    backgroundColor: 'rgba(0,0,0,0.6)',
     onTop: false,
-    size: [400, 800],
+    size: [400, 600],
 }, {
     pathName: 'GameTriggerWindow',
     smaller: false,
     opcity: 10,
-    backgroundColor: 'rgba(0,0,0,1)',
+    backgroundColor: 'rgba(0,0,0,0.6)',
     onTop: false,
-    size: [400, 800],
+    size: [400, 500],
+}, {
+    pathName: 'OvertimeWindow',
+    smaller: false,
+    opcity: 10,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    onTop: false,
+    size: [400, 500],
 }];
 
 const cloneDefaults = (): PathSetting[] =>

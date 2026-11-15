@@ -1,12 +1,12 @@
 <template>
     <div Title>
-        <div class="row ai-c window-action jc-sb drag">
+        <div class="row ai-c window-action jc-sb drag" :style="titleBarBackground ? { backgroundColor: titleBarBackground } : undefined">
             <div class="left row ai-c">
                 <div class="title">{{title ?? 'MITE 直播互动工具'}}</div>
                 <div class="op-btns row ai-c no-drag" v-if="windowActions?.includes('main')">
                     <img src="../assets/icons/refresh-icon.png" title="刷新" alt="" aria-label="刷新" role="button" tabindex="0"
                         class="zip-icon" @click="refresh" @keyup.enter="refresh" />
-                    <img src="../assets/icons/delete-icon.png" title="清除缓存数据" alt="" aria-label="清除缓存数据" role="button" tabindex="0"
+                    <img src="../assets/icons/delete-icon.png" title="清除配置数据" alt="" aria-label="清除配置数据" role="button" tabindex="0"
                         class="zip-icon" @click="clearLocalStroage" @keyup.enter="clearLocalStroage" style="margin: 0 10px" />
                     <img src="../assets/icons/logout-icon.png" title="退出登录" alt="" aria-label="退出登录" role="button" tabindex="0"
                         class="zip-icon" @click="close" @keyup.enter="close" />
@@ -23,7 +23,8 @@
                     <el-tooltip effect="dark" placement="bottom" :visible="visibleBackgroundSetting">
                         <template #content>
                             <div class="opcity-bar" >
-                                <el-color-picker v-model="currentSettings.backgroundColor" show-alpha />
+                                <el-color-picker v-model="currentSettings.backgroundColor" show-alpha
+                                    @change="closeBackgroundSetting" @visible-change="onColorPickerVisibleChange" />
                             </div>
                         </template>
                         <img src="../assets/icons//skin-icon.png" title="背景" alt="" aria-label="背景颜色" role="button" tabindex="0"
@@ -50,7 +51,7 @@
     </div>
 </template>
 <script lang="ts" setup>
-import { ref, defineProps, watch } from "vue";
+import { ref, defineProps, watch, computed } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useRouter, useRoute } from "vue-router";
 import { logoutApi, refreshLoginTokenTime } from "../api/commonApi";
@@ -66,6 +67,28 @@ const props = defineProps<{
     title: string
 }>();
 const currentSettings = settingsHikeStore.getCurrentPathSetting(route)
+
+// 子窗口标题栏背景比界面背景加深一点（主窗口由设计系统接管，不参与）
+const isChildWindow = computed(() => route.path.startsWith('/Child/'));
+const titleBarBackground = computed(() => {
+    if (!isChildWindow.value || !currentSettings) return undefined;
+    const { r, g, b, a } = parseColor(currentSettings.backgroundColor);
+    // 在界面透明度基础上加深 0.15，最高不超过 1
+    const deepA = Math.min(Math.round((a + 0.15) * 100) / 100, 1);
+    return `rgba(${r}, ${g}, ${b}, ${deepA})`;
+});
+
+// 解析 rgba(r,g,b,a) / rgb(...) / #RRGGBB，失败时回退为不透明黑
+function parseColor(color: string): { r: number; g: number; b: number; a: number } {
+    const rgba = color?.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/i);
+    if (rgba) return { r: +rgba[1], g: +rgba[2], b: +rgba[3], a: rgba[4] !== undefined ? +rgba[4] : 1 };
+    const hex = color?.match(/^#([0-9a-f]{6})$/i);
+    if (hex) {
+        const n = parseInt(hex[1], 16);
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 };
+    }
+    return { r: 0, g: 0, b: 0, a: 1 };
+}
 
 const devShow = ref(process.env.NODE_ENV === "development" || userInfoStore.account == 'wensc' ? true : false);
 const logout = () => {
@@ -111,6 +134,14 @@ const refresh = () => {
 const visibleBackgroundSetting = ref(false);
 const toggleVisiable = () => {
     visibleBackgroundSetting.value = !visibleBackgroundSetting.value;
+};
+// 颜色选择确定后自动收起背景设置悬浮层
+const closeBackgroundSetting = () => {
+    visibleBackgroundSetting.value = false;
+};
+// 颜色选择面板关闭时同样收起外层悬浮层
+const onColorPickerVisibleChange = (visible: boolean) => {
+    if (!visible) closeBackgroundSetting();
 };
 
 const minimize = () => {
