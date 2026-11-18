@@ -14,6 +14,10 @@
                 <el-icon><Timer /></el-icon>
                 <span>加班</span>
             </el-menu-item>
+            <el-menu-item index="/Main/SongRequest">
+                <el-icon><Music /></el-icon>
+                <span>点歌</span>
+            </el-menu-item>
         </el-menu>
         <div class="side-nav__footer">MITE 直播互动工具</div>
     </nav>

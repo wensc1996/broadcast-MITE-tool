@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import Home from '../pages/Home/index.vue'
 import TriggerPage from '../pages/Home/TriggerPage.vue'
 import OvertimePage from '../pages/Home/OvertimePage.vue'
+import SongRequestPage from '../pages/Home/SongRequestPage.vue'
 import Login from '../pages/Login/index.vue'
 import ChatList from '../pages/ChildWindow/ChatList/index.vue'
 import GameTriggerWindow from '../pages/ChildWindow/GameTriggerWindow/index.vue'
@@ -44,6 +45,14 @@ const routes = [
                 isInWhite: true
             },
             component: OvertimePage,
+        },
+        {
+            path: 'SongRequest',
+            name: 'SongRequest',
+            meta: {
+                isInWhite: true
+            },
+            component: SongRequestPage,
         },
         {
             path: 'Login',

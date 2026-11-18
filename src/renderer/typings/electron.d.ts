@@ -25,6 +25,41 @@ export interface DouyinImFetchResult {
   reason?: string;
 }
 
+export type MusicPlatformId = 'qq' | 'netease' | 'kugou';
+
+export interface MusicSong {
+  id: string;
+  name: string;
+  singer: string;
+  album: string;
+  duration: number;
+  extra?: Record<string, string>;
+}
+
+export interface MusicCookieStatus {
+  ok: boolean;
+  count: number;
+  names: string[];
+  loggedIn: boolean;
+  account: string;
+  reason?: string;
+  hasUin?: boolean;
+  hasSkey?: boolean;
+  cookieDomains?: string[];
+}
+
+export interface MusicSearchResult {
+  ok: boolean;
+  songs: MusicSong[];
+  reason?: string;
+}
+
+export interface MusicPlayUrlResult {
+  ok: boolean;
+  url: string;
+  reason?: string;
+}
+
 /**
  * Should match main/preload.ts for typescript support in renderer
  */
@@ -55,6 +90,14 @@ export default interface ElectronApi {
     remaining: number;
     reason?: string;
   }>;
+  openMusicLogin: (platform: MusicPlatformId) => void;
+  musicCookieStatus: (platform: MusicPlatformId) => Promise<MusicCookieStatus>;
+  musicImportCookie: (platform: MusicPlatformId, cookie: string) => Promise<MusicCookieStatus>;
+  musicClearSession: (platform: MusicPlatformId) => Promise<{ ok: boolean; removed: number; reason?: string }>;
+  musicSearch: (platform: MusicPlatformId, keyword: string) => Promise<MusicSearchResult>;
+  musicPlayUrl: (platform: MusicPlatformId, song: MusicSong) => Promise<MusicPlayUrlResult>;
+  onMusicLoginChanged: (cb: (platform: MusicPlatformId) => void) => void;
+
   onChildWindowClosed: (cb: (pathName: string) => void) => void;
   onChildWindowResized: (
     cb: (data: { pathName: string; width: number; height: number }) => void

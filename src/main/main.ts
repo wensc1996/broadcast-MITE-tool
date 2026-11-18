@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, session } from "electron";
 import { join } from "path";
 import * as fs from 'fs';
 import { attachDouyinTap, fetchRoomInfo, installDouyinFix, parseRoomPageInfo, probeLog } from "./douyinFix";
+import { installMusic } from "./musicPlatforms";
 let mainWindow: BrowserWindow;
 interface ChildWindowCacheItem{
   pathName: string,
@@ -236,6 +237,7 @@ app.whenReady().then(() => {
     getMainWindow,
     openDouyinWindow: (url: string) => createDouyinWindow(url),
   });
+  installMusic();
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
