@@ -21,6 +21,7 @@ import { useBroadcastRoomMessage } from '../store/broadcastRoomMessage';
 import { useUserInfoStore } from '../store/userInfo';
 import { useLivePlayers } from '../store/livePlayers';
 import { useSettingsHikeStore } from '../store/settingsHike';
+import { useMusicStore } from '../store/music';
 import { CONNECT_STATUS } from '../utils';
 
 /**
@@ -41,6 +42,7 @@ let miteStore: ReturnType<typeof useMITEInteractionStore>;
 let userInfoStore: ReturnType<typeof useUserInfoStore>;
 let playersStore: ReturnType<typeof useLivePlayers>;
 let settingsStore: ReturnType<typeof useSettingsHikeStore>;
+let musicStore: ReturnType<typeof useMusicStore>;
 let installed = false;
 
 let dispatcher: DouyinDispatcher | null = null;
@@ -451,6 +453,7 @@ export function installLiveRuntime(pinia: Pinia): void {
   userInfoStore = useUserInfoStore(pinia);
   playersStore = useLivePlayers(pinia);
   settingsStore = useSettingsHikeStore(pinia);
+  musicStore = useMusicStore(pinia);
 
   // 子窗口被自己关闭时，把主窗口的「开启/关闭独立窗口」按钮状态同步回来
   window.electronAPI?.onChildWindowClosed?.((pathName) => {
@@ -466,6 +469,10 @@ export function installLiveRuntime(pinia: Pinia): void {
       miteStore.isOpenOvertimeWindow = false;
       pauseOvertime();
       plog('加班独立窗口已关闭，按钮状态已同步，计时已停止');
+    }
+    if (pathName.includes('SongRequestWindow')) {
+      musicStore.isOpenSongRequestWindow = false;
+      plog('点歌独立窗口已关闭，按钮状态已同步');
     }
   });
 

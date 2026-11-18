@@ -54,9 +54,35 @@ export interface MusicSearchResult {
   reason?: string;
 }
 
+export interface MusicPlaylist {
+  id: string;
+  name: string;
+  count: number;
+  cover?: string;
+}
+
+export interface MusicPlaylistResult {
+  ok: boolean;
+  playlists: MusicPlaylist[];
+  reason?: string;
+}
+
+export interface MusicPlaylistSongsResult {
+  ok: boolean;
+  songs: MusicSong[];
+  reason?: string;
+}
+
 export interface MusicPlayUrlResult {
   ok: boolean;
   url: string;
+  reason?: string;
+}
+
+export interface MusicLyricResult {
+  ok: boolean;
+  lyric: string;
+  trans: string;
   reason?: string;
 }
 
@@ -94,8 +120,11 @@ export default interface ElectronApi {
   musicCookieStatus: (platform: MusicPlatformId) => Promise<MusicCookieStatus>;
   musicImportCookie: (platform: MusicPlatformId, cookie: string) => Promise<MusicCookieStatus>;
   musicClearSession: (platform: MusicPlatformId) => Promise<{ ok: boolean; removed: number; reason?: string }>;
+  musicPlaylists: (platform: MusicPlatformId) => Promise<MusicPlaylistResult>;
+  musicPlaylistSongs: (platform: MusicPlatformId, id: string) => Promise<MusicPlaylistSongsResult>;
   musicSearch: (platform: MusicPlatformId, keyword: string) => Promise<MusicSearchResult>;
   musicPlayUrl: (platform: MusicPlatformId, song: MusicSong) => Promise<MusicPlayUrlResult>;
+  musicLyric: (platform: MusicPlatformId, song: MusicSong) => Promise<MusicLyricResult>;
   onMusicLoginChanged: (cb: (platform: MusicPlatformId) => void) => void;
 
   onChildWindowClosed: (cb: (pathName: string) => void) => void;

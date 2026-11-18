@@ -1,6 +1,7 @@
 import { useBroadcastRoomMessage } from '../store/broadcastRoomMessage';
 import { useMITEInteractionStore } from '../store/miteInteraction';
 import { useLivePlayers } from '../store/livePlayers';
+import { useMusicStore } from '../store/music';
 import type { LiveFeature } from '../services/liveBus';
 
 /** 把主窗口的 store 变化广播给两个独立子窗口；常驻安装，不随菜单切换停止 */
@@ -14,6 +15,7 @@ const feature: LiveFeature = {
     const room = useBroadcastRoomMessage();
     const mite = useMITEInteractionStore();
     const players = useLivePlayers();
+    const music = useMusicStore();
     const stops = [
       room.$subscribe(
         (_mutation, state) =>
@@ -35,6 +37,14 @@ const feature: LiveFeature = {
         (_mutation, state) =>
           channel.postMessage({
             type: 'update-live-players',
+            data: { state: JSON.stringify(state) },
+          }),
+        { detached: true }
+      ),
+      music.$subscribe(
+        (_mutation, state) =>
+          channel.postMessage({
+            type: 'update-music',
             data: { state: JSON.stringify(state) },
           }),
         { detached: true }

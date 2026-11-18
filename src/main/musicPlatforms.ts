@@ -13,9 +13,12 @@ import {
 import type {
   MusicClearResult,
   MusicCookieStatus,
+  MusicLyricResult,
   MusicPlatformAdapter,
   MusicPlatformId,
   MusicPlayUrlResult,
+  MusicPlaylistResult,
+  MusicPlaylistSongsResult,
   MusicSearchResult,
   MusicSong,
 } from './musicCommon';
@@ -61,6 +64,39 @@ function pickQqSkey(cookies: Awaited<ReturnType<typeof readQqCookies>>): string 
     findCookieByNames(cookies, ['qqmusic_key', 'qm_keyst'], /\.qq\.com/) ||
     findCookieByNames(cookies, ['p_skey', 'skey'], /\.qq\.com/);
   return cookie?.value || '';
+}
+
+/** 从 QQ 歌单项里尽力提取歌曲数，兼容各版本接口返回的字段名 */
+function pickPlaylistCount(item: any): number {
+  if (!item || typeof item !== 'object') return 0;
+  const keys = [
+    'listnum',
+    'songnum',
+    'songcount',
+    'song_count',
+    'total_song_num',
+    'total',
+    'count',
+    'num',
+    'dissnum',
+    'size',
+  ];
+  for (const key of keys) {
+    const value = item[key];
+    if (value === undefined || value === null || value === '') continue;
+    const num = Number(value);
+    if (Number.isFinite(num) && num >= 0) return num;
+  }
+  for (const [key, value] of Object.entries(item)) {
+    if (!/(num|count|total|size)/i.test(key)) continue;
+    const num = Number(value);
+    if (Number.isFinite(num) && num > 0) return num;
+  }
+  // 个人主页接口的歌单项把数量写在 subtitle 里，例如「50 首    4次播放」
+  const subtitle = String(item.subtitle || '');
+  const match = subtitle.match(/(\d+)\s*首/);
+  if (match) return Number(match[1]);
+  return 0;
 }
 
 const qq: MusicPlatformAdapter = {
@@ -114,6 +150,158 @@ const qq: MusicPlatformAdapter = {
           duration: Number(item.interval || 0),
         }));
       return { ok: true, songs };
+    } catch (error) {
+      return { ok: false, songs: [], reason: String(error) };
+    }
+  },
+
+  async playlists(): Promise<MusicPlaylistResult> {
+    try {
+      const cookies = await readQqCookies();
+      const uin = pickQqUin(cookies);
+      if (!uin) return { ok: false, playlists: [], reason: '未识别到 QQ 登录态，请先登录' };
+      const numericUin = Number.parseInt(uin, 10) || 0;
+      const params = new URLSearchParams({
+        _: String(Date.now()),
+        cv: '4747474',
+        ct: '24',
+        format: 'json',
+        inCharset: 'utf-8',
+        outCharset: 'utf-8',
+        notice: '0',
+        platform: 'yqq.json',
+        needNewCode: '0',
+        uin: String(numericUin),
+        g_tk_new_20200303: '0',
+        g_tk: '0',
+        cid: '205360838',
+        userid: String(numericUin),
+        reqfrom: '1',
+        reqtype: '0',
+        hostUin: '0',
+        loginUin: String(numericUin),
+      });
+      const { status, text } = await httpGet(
+        `https://c.y.qq.com/rsc/fcgi-bin/fcg_get_profile_homepage.fcg?${params.toString()}`,
+        `https://y.qq.com/portal/profile.html?uin=${numericUin}`
+      );
+      if (status !== 200) return { ok: false, playlists: [], reason: `HTTP ${status}` };
+      let json: any;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        json = parseJsonp(text);
+      }
+      if (typeof json?.code === 'number' && json.code !== 0) {
+        const message = String(json.msg || json.message || json.errmsg || '获取歌单失败');
+        return { ok: false, playlists: [], reason: `QQ 返回 ${json.code}：${message}` };
+      }
+      const toPlaylist = (item: any) => ({
+        id: String(item?.dissid ?? item?.id ?? item?.tid ?? item?.dissId ?? ''),
+        name: String(item?.dissname || item?.title || item?.name || '未命名歌单'),
+        count: pickPlaylistCount(item),
+        cover: String(item?.picurl || item?.logo || item?.imgkey || ''),
+      });
+
+      // 「我喜欢」：个人主页响应 data.mymusic 中的项（title 含「我喜欢」或 type===1）
+      const mymusic: any[] = Array.isArray(json?.data?.mymusic) ? json.data.mymusic : [];
+      const likedItems = mymusic.filter(
+        (item) =>
+          item &&
+          (item.type === 1 || /我喜欢/i.test(String(item.title || item.dissname || item.name || '')))
+      );
+
+      const candidates: any[] = [
+        json?.data?.mydiss?.list,
+        json?.data?.createdDissList,
+        json?.data?.createdList,
+        json?.data?.creator?.playlist,
+        json?.data?.creator?.playlists,
+        json?.data?.playlist,
+        json?.data?.playlists,
+        json?.mydiss?.list,
+        json?.playlists,
+      ];
+      const list: any[] = candidates.find((item) => Array.isArray(item)) || [];
+      if (list.length) {
+        console.log(`[music-playlists] 样本歌单项字段: ${JSON.stringify(list[0]).slice(0, 600)}`);
+      }
+      if (likedItems.length) {
+        console.log(`[music-playlists] 我喜欢项字段: ${JSON.stringify(likedItems[0]).slice(0, 600)}`);
+      }
+
+      const seen = new Set<string>();
+      const playlists: Array<{ id: string; name: string; count: number; cover: string }> = [];
+      // 「我喜欢」固定排在首位，作为默认歌单
+      for (const item of likedItems) {
+        const playlist = toPlaylist(item);
+        if (!playlist.id || playlist.id === '0' || seen.has(playlist.id)) continue;
+        playlist.name = '我喜欢';
+        seen.add(playlist.id);
+        playlists.push(playlist);
+      }
+      for (const item of list) {
+        const playlist = toPlaylist(item);
+        if (!playlist.id || playlist.id === '0' || seen.has(playlist.id)) continue;
+        seen.add(playlist.id);
+        playlists.push(playlist);
+      }
+      return { ok: true, playlists };
+    } catch (error) {
+      return { ok: false, playlists: [], reason: String(error) };
+    }
+  },
+
+  async playlistSongs(id: string): Promise<MusicPlaylistSongsResult> {
+    try {
+      if (!id) return { ok: false, songs: [], reason: '缺少歌单 ID' };
+      const toSongs = (list: any[]): MusicSong[] =>
+        list
+          .filter((item) => item?.mid || item?.songmid)
+          .map((item) => ({
+            id: String(item.mid || item.songmid),
+            name: String(item.name || item.title || item.songname || ''),
+            singer: Array.isArray(item.singer)
+              ? item.singer.map((s: any) => s.name).join(' / ')
+              : String(item.singer || item.singername || ''),
+            album: String(item.album?.name || item.albumname || ''),
+            duration: Number(item.interval || 0),
+            extra: item.vid ? { vid: String(item.vid) } : undefined,
+          }));
+
+      const params = new URLSearchParams({
+        disstid: id,
+        format: 'json',
+        outCharset: 'utf-8',
+        type: '1',
+        json: '1',
+        utf8: '1',
+        onlysong: '0',
+        new_format: '1',
+      });
+      const { status, text } = await httpGet(
+        `https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?${params.toString()}`,
+        this.referer
+      );
+      if (status !== 200) return { ok: false, songs: [], reason: `HTTP ${status}` };
+      const json = parseJsonp(text);
+      if (typeof json?.code === 'number' && json.code !== 0 && !json?.cdlist?.length) {
+        return {
+          ok: false,
+          songs: [],
+          reason: `QQ 返回 ${json.code}：${String(json.msg || json.message || '获取歌单详情失败')}`,
+        };
+      }
+      const songs = toSongs(json?.cdlist?.[0]?.songlist || []);
+      if (songs.length) return { ok: true, songs };
+
+      const fallbackUrl =
+        'https://c.y.qq.com/v8/fcg-bin/fcg_v8_playlist_cp.fcg?format=json&newsong=1&platform=jqwx&tpl=mac&id=' +
+        encodeURIComponent(id);
+      const fallback = await httpGet(fallbackUrl, this.referer);
+      if (fallback.status !== 200) return { ok: false, songs: [], reason: `HTTP ${fallback.status}` };
+      const fallbackJson = parseJsonp(fallback.text);
+      return { ok: true, songs: toSongs(fallbackJson?.data?.cdlist?.[0]?.songlist || []) };
     } catch (error) {
       return { ok: false, songs: [], reason: String(error) };
     }
@@ -181,6 +369,42 @@ const qq: MusicPlatformAdapter = {
       return { ok: true, url: /^https?:\/\//i.test(purl) ? purl : `${sip}${purl}` };
     } catch (error) {
       return { ok: false, url: '', reason: String(error) };
+    }
+  },
+
+  async lyric(song: MusicSong): Promise<MusicLyricResult> {
+    try {
+      if (!song?.id) return { ok: false, lyric: '', trans: '', reason: '缺少歌曲 ID' };
+      const params = new URLSearchParams({
+        songmid: song.id,
+        format: 'json',
+        nobase64: '1',
+      });
+      const { status, text } = await httpGet(
+        `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?${params.toString()}`,
+        this.referer
+      );
+      if (status !== 200) return { ok: false, lyric: '', trans: '', reason: `HTTP ${status}` };
+      const json = parseJsonp(text);
+      if (json?.retcode && json.retcode !== 0) {
+        return { ok: false, lyric: '', trans: '', reason: `lyric retcode ${json.retcode}` };
+      }
+      const decode = (value: unknown): string => {
+        const raw = String(value || '');
+        if (!raw) return '';
+        // nobase64=1 时通常是明文；兼容个别仍返回 Base64 的情况
+        if (!raw.includes('[') && /^[A-Za-z0-9+/=\s]+$/.test(raw)) {
+          try {
+            return Buffer.from(raw, 'base64').toString('utf-8');
+          } catch (error) {
+            return raw;
+          }
+        }
+        return raw;
+      };
+      return { ok: true, lyric: decode(json?.lyric), trans: decode(json?.trans) };
+    } catch (error) {
+      return { ok: false, lyric: '', trans: '', reason: String(error) };
     }
   },
 
@@ -269,6 +493,16 @@ const netease: MusicPlatformAdapter = {
     } catch (error) {
       return { ok: false, url: '', reason: String(error) };
     }
+  },
+
+  async playlists(): Promise<MusicPlaylistResult> {
+    return { ok: false, playlists: [], reason: '网易云音乐暂不支持歌单播放，请切换到 QQ 音乐' };
+  },
+  async playlistSongs(): Promise<MusicPlaylistSongsResult> {
+    return { ok: false, songs: [], reason: '网易云音乐暂不支持歌单播放，请切换到 QQ 音乐' };
+  },
+  async lyric(): Promise<MusicLyricResult> {
+    return { ok: false, lyric: '', trans: '', reason: '网易云音乐暂不支持歌词展示' };
   },
 
   importCookie(cookieString: string): Promise<MusicCookieStatus> {
@@ -372,6 +606,16 @@ const kugou: MusicPlatformAdapter = {
     }
   },
 
+  async playlists(): Promise<MusicPlaylistResult> {
+    return { ok: false, playlists: [], reason: '酷狗音乐暂不支持歌单播放，请切换到 QQ 音乐' };
+  },
+  async playlistSongs(): Promise<MusicPlaylistSongsResult> {
+    return { ok: false, songs: [], reason: '酷狗音乐暂不支持歌单播放，请切换到 QQ 音乐' };
+  },
+  async lyric(): Promise<MusicLyricResult> {
+    return { ok: false, lyric: '', trans: '', reason: '酷狗音乐暂不支持歌词展示' };
+  },
+
   importCookie(cookieString: string): Promise<MusicCookieStatus> {
     return importCookies(KUGOU_URL, 'kugou.com', cookieString).then(() => this.status());
   },
@@ -389,6 +633,8 @@ function getAdapter(platform: MusicPlatformId): MusicPlatformAdapter | null {
 }
 
 let loginWindow: BrowserWindow | null = null;
+let autoCloseTimer: ReturnType<typeof setInterval> | null = null;
+let loginAdapter: MusicPlatformAdapter | null = null;
 
 /** 登录页发生跳转/关闭时通知渲染层立即刷新登录态 */
 function notifyLoginChanged(platform: MusicPlatformId): void {
@@ -397,10 +643,43 @@ function notifyLoginChanged(platform: MusicPlatformId): void {
   }
 }
 
+function stopAutoClose(): void {
+  if (autoCloseTimer) {
+    clearInterval(autoCloseTimer);
+    autoCloseTimer = null;
+  }
+}
+
+/**
+ * 自动抓取登录态：登录成功后关闭登录窗口。
+ * status() 只读本地 Cookie，开销很低，用轮询兜底覆盖页面静止时完成登录的情况。
+ */
+async function tryAutoCloseLogin(adapter: MusicPlatformAdapter): Promise<void> {
+  if (!loginWindow || loginWindow.isDestroyed() || loginAdapter?.id !== adapter.id) return;
+  try {
+    const status = await adapter.status();
+    if (!status.loggedIn) return;
+    // 检测到登录成功：通知渲染层后再关闭窗口
+    notifyLoginChanged(adapter.id);
+    stopAutoClose();
+    if (loginWindow && !loginWindow.isDestroyed()) loginWindow.close();
+  } catch {
+    // status 内部已兜底，这里仅防止异常打断轮询
+  }
+}
+
+function startAutoClose(adapter: MusicPlatformAdapter): void {
+  stopAutoClose();
+  loginAdapter = adapter;
+  // 页面加载/跳转后稍作延迟再检测，给 Cookie 写入会话留出时间
+  autoCloseTimer = setInterval(() => void tryAutoCloseLogin(adapter), 1000);
+}
+
 function openLoginWindow(adapter: MusicPlatformAdapter): void {
   if (loginWindow && !loginWindow.isDestroyed()) {
     loginWindow.loadURL(adapter.loginUrl);
     loginWindow.focus();
+    startAutoClose(adapter);
     notifyLoginChanged(adapter.id);
     return;
   }
@@ -416,12 +695,21 @@ function openLoginWindow(adapter: MusicPlatformAdapter): void {
     },
   });
   loginWindow.loadURL(adapter.loginUrl);
-  loginWindow.webContents.on('did-navigate', () => notifyLoginChanged(adapter.id));
-  loginWindow.webContents.on('did-finish-load', () => notifyLoginChanged(adapter.id));
+  loginWindow.webContents.on('did-navigate', () => {
+    notifyLoginChanged(adapter.id);
+    setTimeout(() => void tryAutoCloseLogin(adapter), 500);
+  });
+  loginWindow.webContents.on('did-finish-load', () => {
+    notifyLoginChanged(adapter.id);
+    setTimeout(() => void tryAutoCloseLogin(adapter), 500);
+  });
   loginWindow.on('closed', () => {
     loginWindow = null;
+    stopAutoClose();
+    loginAdapter = null;
     notifyLoginChanged(adapter.id);
   });
+  startAutoClose(adapter);
   notifyLoginChanged(adapter.id);
 }
 
@@ -482,6 +770,22 @@ export function installMusic(): void {
     return adapter.clearSession();
   });
 
+  ipcMain.handle('music-playlists', async (_event, platform: MusicPlatformId) => {
+    const adapter = getAdapter(platform);
+    if (!adapter) return { ok: false, playlists: [], reason: '未知平台' };
+    const result = await adapter.playlists();
+    console.log(`[music-playlists] platform=${platform} ok=${result.ok} count=${result.playlists.length} reason=${result.reason || ''}`);
+    return result;
+  });
+
+  ipcMain.handle('music-playlist-songs', async (_event, platform: MusicPlatformId, id: string) => {
+    const adapter = getAdapter(platform);
+    if (!adapter) return { ok: false, songs: [], reason: '未知平台' };
+    const result = await adapter.playlistSongs(id);
+    console.log(`[music-playlist-songs] platform=${platform} id=${id} ok=${result.ok} count=${result.songs.length} reason=${result.reason || ''}`);
+    return result;
+  });
+
   ipcMain.handle('music-search', async (_event, platform: MusicPlatformId, keyword: string) => {
     console.log(`[music-search] 收到请求 platform=${platform} keyword=${keyword}`);
     const adapter = getAdapter(platform);
@@ -497,6 +801,14 @@ export function installMusic(): void {
     if (!adapter) return { ok: false, url: '', reason: '未知平台' };
     const result = await adapter.playUrl(song);
     console.log(`[music-play-url] 结果 platform=${platform} ok=${result.ok} reason=${result.reason || ''}`);
+    return result;
+  });
+
+  ipcMain.handle('music-lyric', async (_event, platform: MusicPlatformId, song: MusicSong) => {
+    const adapter = getAdapter(platform);
+    if (!adapter) return { ok: false, lyric: '', trans: '', reason: '未知平台' };
+    const result = await adapter.lyric(song);
+    console.log(`[music-lyric] platform=${platform} song=${song?.name || song?.id || ''} ok=${result.ok} lyricLen=${result.lyric.length} reason=${result.reason || ''}`);
     return result;
   });
 }

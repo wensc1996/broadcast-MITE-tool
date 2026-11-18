@@ -1,4 +1,6 @@
 import { net, session } from 'electron';
+import { get as nodeHttpsGet } from 'node:https';
+import { get as nodeHttpGet } from 'node:http';
 
 export type MusicPlatformId = 'qq' | 'netease' | 'kugou';
 
@@ -17,9 +19,37 @@ export interface MusicSearchResult {
   reason?: string;
 }
 
+export interface MusicPlaylist {
+  id: string;
+  name: string;
+  count: number;
+  cover?: string;
+}
+
+export interface MusicPlaylistResult {
+  ok: boolean;
+  playlists: MusicPlaylist[];
+  reason?: string;
+}
+
+export interface MusicPlaylistSongsResult {
+  ok: boolean;
+  songs: MusicSong[];
+  reason?: string;
+}
+
 export interface MusicPlayUrlResult {
   ok: boolean;
   url: string;
+  reason?: string;
+}
+
+export interface MusicLyricResult {
+  ok: boolean;
+  /** 原始 LRC 文本（含时间轴），由渲染层解析并高亮 */
+  lyric: string;
+  /** 翻译歌词 LRC 文本，可能为空 */
+  trans: string;
   reason?: string;
 }
 
@@ -49,7 +79,10 @@ export interface MusicPlatformAdapter {
   referer: string;
   status(): Promise<MusicCookieStatus>;
   search(keyword: string): Promise<MusicSearchResult>;
+  playlists(): Promise<MusicPlaylistResult>;
+  playlistSongs(id: string): Promise<MusicPlaylistSongsResult>;
   playUrl(song: MusicSong): Promise<MusicPlayUrlResult>;
+  lyric(song: MusicSong): Promise<MusicLyricResult>;
   importCookie(cookieString: string): Promise<MusicCookieStatus>;
   clearSession(): Promise<MusicClearResult>;
 }
@@ -63,20 +96,61 @@ export interface HttpResult {
   text: string;
 }
 
-/** 带默认 session Cookie 的 GET，所有音乐平台共用 */
-export function httpGet(
+/** 从默认 session 读取指定 URL 的 Cookie，拼成原生请求可用的 Cookie 头 */
+async function cookieHeaderFor(url: string): Promise<string> {
+  try {
+    const parsed = new URL(url);
+    const parts = parsed.hostname.split('.');
+    const domain = parts.length >= 2 ? parts.slice(-2).join('.') : parsed.hostname;
+    const cookies = await readCookies(`${parsed.protocol}//${parsed.host}/`, domain);
+    return cookies
+      .filter((cookie) => cookie.name && cookie.value)
+      .map((cookie) => `${cookie.name}=${cookie.value}`)
+      .join('; ');
+  } catch (error) {
+    return '';
+  }
+}
+
+/**
+ * 用 Node 原生网络栈重试 GET。
+ * Electron 的 net.request 走 Chromium 网络栈，个别音乐接口会被 webRequest/策略拦截
+ * 并报 net::ERR_BLOCKED_BY_CLIENT；此时用原生 http/https 携带同样的 Cookie 重试。
+ */
+function nodeHttpFallback(
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number
+): Promise<HttpResult> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const getter = parsed.protocol === 'https:' ? nodeHttpsGet : nodeHttpGet;
+    const request = getter(url, { headers }, (response) => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+      response.on('end', () => resolve({ status: response.statusCode || 0, text: Buffer.concat(chunks).toString('utf-8') }));
+      response.on('error', (error) => reject(error));
+    });
+    request.setTimeout(timeoutMs, () => request.destroy(new Error('request timeout')));
+    request.on('error', (error) => reject(error));
+  });
+}
+
+/** 带默认 session Cookie 的 GET，所有音乐平台共用；被 Chromium 拦截时自动用原生栈重试 */
+export async function httpGet(
   url: string,
   referer: string,
   extraHeaders: Record<string, string> = {},
   timeoutMs = 15000
 ): Promise<HttpResult> {
-  return new Promise((resolve, reject) => {
+  const headers = { 'User-Agent': UA, Referer: referer, ...extraHeaders };
+  const electronResult = await new Promise<HttpResult>((resolve, reject) => {
     const request = net.request({
       method: 'GET',
       url,
       session: session.defaultSession,
       useSessionCookies: true,
-      headers: { 'User-Agent': UA, Referer: referer, ...extraHeaders },
+      headers,
     });
     let finished = false;
     const timer = setTimeout(() => {
@@ -113,7 +187,18 @@ export function httpGet(
       reject(error);
     });
     request.end();
-  });
+  }).catch((error) => error as Error);
+
+  if (electronResult instanceof Error) {
+    const cookie = await cookieHeaderFor(url);
+    const fallbackHeaders = cookie ? { ...headers, Cookie: cookie } : headers;
+    try {
+      return await nodeHttpFallback(url, fallbackHeaders, timeoutMs);
+    } catch (fallbackError) {
+      throw electronResult;
+    }
+  }
+  return electronResult;
 }
 
 export interface SimpleCookie {
@@ -166,10 +251,18 @@ export function findCookieByNames(
 }
 
 export function parseJsonp(text: string): any {
-  const start = text.indexOf('(');
-  const end = text.lastIndexOf(')');
-  const body = start >= 0 && end > start ? text.slice(start + 1, end) : text;
-  return JSON.parse(body);
+  const trimmed = String(text || '').trim();
+  if (!trimmed) throw new Error('空响应');
+  // 很多 QQ 接口传了 format=json 后返回纯 JSON；若歌名里含括号，
+  // 直接用 indexOf('(')/lastIndexOf(')') 截取会错位，因此先尝试整体解析。
+  try {
+    return JSON.parse(trimmed);
+  } catch (error) {
+    const start = trimmed.indexOf('(');
+    const end = trimmed.lastIndexOf(')');
+    const body = start >= 0 && end > start ? trimmed.slice(start + 1, end) : trimmed;
+    return JSON.parse(body);
+  }
 }
 
 /** QQ 音乐 Web CSRF token */

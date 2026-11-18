@@ -7,6 +7,7 @@ import Login from '../pages/Login/index.vue'
 import ChatList from '../pages/ChildWindow/ChatList/index.vue'
 import GameTriggerWindow from '../pages/ChildWindow/GameTriggerWindow/index.vue'
 import OvertimeWindow from '../pages/ChildWindow/OvertimeWindow/index.vue'
+import SongRequestWindow from '../pages/ChildWindow/SongRequestWindow/index.vue'
 import MainLayout from '../pages/Layout/MainLayout.vue'
 import ChildLayout from '../pages/Layout/ChildLayout.vue'
 const routes = [
@@ -94,6 +95,14 @@ const routes = [
                 isInWhite: true
             },
             component: OvertimeWindow,
+        },  {
+            path: 'SongRequestWindow',
+            name: 'SongRequestWindow',
+            meta: {
+                title: '在线点歌',
+                isInWhite: true
+            },
+            component: SongRequestWindow,
         }]
     },
 ]

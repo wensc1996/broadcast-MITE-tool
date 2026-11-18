@@ -54,6 +54,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   musicImportCookie: (platform: string, cookie: string) =>
     invokeMusic('music-import-cookie', 'music-import-cookie', platform, cookie),
   musicClearSession: (platform: string) => invokeMusic('music-clear-session', 'music-clear-session', platform),
+  musicPlaylists: (platform: string) => invokeMusic('music-playlists', 'music-playlists', platform),
+  musicPlaylistSongs: (platform: string, id: string) =>
+    invokeMusic('music-playlist-songs', 'music-playlist-songs', platform, id),
   musicSearch: (platform: string, keyword: string) => invokeMusic('music-search', 'music-search', platform, keyword),
   musicPlayUrl: (platform: string, song: any) =>
     invokeMusic(
@@ -62,6 +65,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       platform,
       song ? JSON.parse(JSON.stringify(song)) : song
     ),
+  musicLyric: (platform: string, song: any) =>
+    invokeMusic('music-lyric', 'music-lyric', platform, song ? JSON.parse(JSON.stringify(song)) : song),
   onMusicLoginChanged: (cb: (platform: string) => void) => {
     ipcRenderer.removeAllListeners('music-login-changed');
     ipcRenderer.on('music-login-changed', (_event, platform) => cb(platform));

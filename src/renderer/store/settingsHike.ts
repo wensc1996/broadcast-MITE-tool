@@ -39,6 +39,13 @@ const DEFAULT_PATH_SETTINGS: PathSetting[] = [{
     backgroundColor: 'rgba(0,0,0,0.6)',
     onTop: false,
     size: [400, 500],
+}, {
+    pathName: 'SongRequestWindow',
+    smaller: false,
+    opcity: 10,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    onTop: false,
+    size: [360, 200],
 }];
 
 const cloneDefaults = (): PathSetting[] =>
