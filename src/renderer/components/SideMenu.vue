@@ -15,7 +15,7 @@
                 <span>加班</span>
             </el-menu-item>
             <el-menu-item index="/Main/SongRequest">
-                <el-icon><Music /></el-icon>
+                <el-icon><Mic /></el-icon>
                 <span>点歌</span>
             </el-menu-item>
         </el-menu>

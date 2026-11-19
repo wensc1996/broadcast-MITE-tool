@@ -18,6 +18,10 @@
                 </div>
                 <div class="song-line empty" v-else>暂无播放</div>
 
+                <div v-if="musicStore.playlistActive && activePlaylistName" class="playlist-line">
+                    背景歌单：{{ activePlaylistName }}
+                </div>
+
                 <div class="lyric-line">
                     <span v-if="currentLyric" class="lyric-text">{{ currentLyric }}</span>
                     <span v-else class="muted">♪</span>
@@ -47,8 +51,8 @@ const musicStore = useMusicStore();
 
 const platformOptions: Array<{ id: string; name: string }> = [
     { id: 'qq', name: 'QQ音乐' },
-    { id: 'netease', name: '网易云' },
-    { id: 'kugou', name: '酷狗' },
+    { id: 'netease', name: '网易云音乐' },
+    { id: 'kugou', name: '酷狗音乐' },
 ];
 const platformName = (id: string) => platformOptions.find((item) => item.id === id)?.name || id;
 
@@ -66,6 +70,10 @@ const currentLyric = computed(() => {
         ? musicStore.lyricLines[index].text
         : '';
 });
+
+const activePlaylistName = computed(
+    () => musicStore.playlists.find((item) => item.id === musicStore.activePlaylistId)?.name || ''
+);
 
 const settingsHikeStore = useSettingsHikeStore();
 const settingStore = settingsHikeStore.getCurrentPathSetting(route);
@@ -149,6 +157,15 @@ div[SongRequestWindow] {
             color: rgba(255, 255, 255, 0.6);
         }
         &.empty { color: rgba(255, 255, 255, 0.5); font-size: 15px; }
+    }
+
+    .playlist-line {
+        font-size: 12px;
+        line-height: 18px;
+        color: rgba(255, 255, 255, 0.5);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .lyric-line {

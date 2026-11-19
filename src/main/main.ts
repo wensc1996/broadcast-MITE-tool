@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, session } from "electron";
 import { join } from "path";
 import * as fs from 'fs';
-import { attachDouyinTap, fetchRoomInfo, installDouyinFix, parseRoomPageInfo, probeLog } from "./douyinFix";
+import { attachDouyinTap, fetchRoomInfo, installDouyinFix, isDouyinLoggedIn, parseRoomPageInfo, probeLog } from "./douyinFix";
 import { installMusic } from "./musicPlatforms";
 let mainWindow: BrowserWindow;
 interface ChildWindowCacheItem{
@@ -13,6 +13,35 @@ interface ChildWindowCacheItem{
 }
 let childWindowCache: ChildWindowCacheItem[] = []
 let douyinWindow: BrowserWindow | null = null;
+let douyinLoginTimer: ReturnType<typeof setInterval> | null = null;
+
+/** 停止抖音登录窗口的登录态轮询 */
+function stopDouyinLoginWatch() {
+  if (douyinLoginTimer) {
+    clearInterval(douyinLoginTimer);
+    douyinLoginTimer = null;
+  }
+}
+
+/** 登录窗口打开期间轮询登录 Cookie，抓到登录态后自动关窗 */
+function startDouyinLoginWatch() {
+  stopDouyinLoginWatch();
+  douyinLoginTimer = setInterval(async () => {
+    const win = douyinWindow;
+    if (!win || win.isDestroyed()) {
+      stopDouyinLoginWatch();
+      return;
+    }
+    try {
+      if (await isDouyinLoggedIn()) {
+        stopDouyinLoginWatch();
+        if (!win.isDestroyed()) win.close();
+      }
+    } catch {
+      // 读取失败则继续轮询
+    }
+  }, 1000);
+}
 
 function createDouyinWindow(url: string){
   if(douyinWindow && !douyinWindow.isDestroyed()){
@@ -33,12 +62,16 @@ function createDouyinWindow(url: string){
   douyinWindow.loadURL(url);
   douyinWindow.on('closed', () => {
     douyinWindow = null;
+    stopDouyinLoginWatch();
   });
   // 打开 DevTools 会把 Electron 的 CDP debugger detach 掉，页面 WS 抓帧会失效，故不再打开
   // 登录窗口也挂载抓帧：用户登录后浏览到直播间时，页面 WS 可作为第三路取流来源
   attachDouyinTap(douyinWindow);
-  // 登录窗口没有房间号，不需要抓取房间信息 / 轮询等待
-  if (!/live\.douyin\.com\/\d{8,12}/.test(url)) return;
+  // 登录窗口没有房间号：轮询登录 Cookie，抓到登录态后自动关窗
+  if (!/live\.douyin\.com\/\d{8,12}/.test(url)) {
+    startDouyinLoginWatch();
+    return;
+  }
   waitForPageReady()
     .then(() => {})
     .catch(async (error) => {

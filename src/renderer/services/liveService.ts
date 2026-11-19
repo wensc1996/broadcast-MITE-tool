@@ -10,7 +10,6 @@ import {
   plog,
   resolveRoomInfo,
   startImFetch,
-  STREAM_VERSION,
   writeCachedRoom,
 } from '../utils/douyinStream';
 import type { CachedRoom, DouyinDispatcher, ImFetchController } from '../utils/douyinStream';
@@ -35,7 +34,16 @@ export type ConnectStage = 'idle' | 'login' | 'init' | 'streaming' | 'failed';
 export const liveState = reactive({
   stage: 'idle' as ConnectStage,
   isCounting: false,
+  /** 抖音登录态展示：由 checkCookieStatus 同步，供首页展示 */
+  douyinCookie: { loggedIn: false, count: 0 },
 });
+
+/** 刷新抖音登录态到 liveState，供首页展示；静默读取，不打日志 */
+export async function refreshDouyinCookieStatus(): Promise<void> {
+  const status = await checkCookieStatus(true);
+  liveState.douyinCookie.loggedIn = Boolean(status?.loggedIn);
+  liveState.douyinCookie.count = status?.count ?? 0;
+}
 
 let roomStore: ReturnType<typeof useBroadcastRoomMessage>;
 let miteStore: ReturnType<typeof useMITEInteractionStore>;
@@ -496,7 +504,6 @@ export function installLiveRuntime(pinia: Pinia): void {
 
   startPollings();
   getGiftList();
-  checkCookieStatus(true);
-  plog(`运行时已安装 ${STREAM_VERSION} href=${location.href}`);
+  void refreshDouyinCookieStatus();
   plog('不自动连接直播间：只有用户点击「连接」后才会建立取流连接');
 }

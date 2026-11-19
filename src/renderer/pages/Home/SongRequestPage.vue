@@ -6,10 +6,10 @@
                 <p class="ui-page-subtitle">识别直播间弹幕指令搜索并播放歌曲 · 同一时间仅运行一个音乐平台</p>
             </div>
             <div class="ui-toolbar">
+                <el-switch v-model="store.enabled" active-text="已开启" inactive-text="已关闭" />
                 <el-button size="small" plain @click="toggleSongRequestWindow">
                     {{ store.isOpenSongRequestWindow ? '关闭' : '开启' }}点歌独立窗口
                 </el-button>
-                <el-switch v-model="store.enabled" active-text="已开启" inactive-text="已关闭" />
             </div>
         </header>
 
@@ -93,6 +93,9 @@
                     <span class="queue-item__name">{{ item.song.name }} - {{ item.song.singer }}</span>
                     <span class="ui-hint">{{ item.requester }}</span>
                     <el-button link size="small" @click="playQueuedSong(item)">立即播放</el-button>
+                    <el-button link size="small" type="danger" title="从队列移除" @click="removeQueuedSong(item.key)">
+                        <el-icon><Delete /></el-icon>
+                    </el-button>
                 </div>
             </div>
             <div v-if="store.lastError" class="ui-notice is-warning" role="alert">
@@ -100,20 +103,20 @@
             </div>
         </div>
 
-        <div v-if="store.platform === 'qq'" class="ui-panel">
+        <div v-if="store.platform === 'qq' || store.platform === 'netease' || store.platform === 'kugou'" class="ui-panel">
             <div class="panel-heading playlist-heading">
-                <h2 class="ui-section-title">QQ 音乐歌单</h2>
+                <h2 class="ui-section-title">{{ platformName(store.platform) }}歌单</h2>
                 <el-button v-if="playlistView === 'list'" size="small" plain :loading="store.playlistLoading" @click="refreshPlaylists">刷新歌单</el-button>
                 <el-button v-else size="small" plain @click="backToPlaylists">返回歌单</el-button>
             </div>
 
             <template v-if="playlistView === 'list'">
-                <p class="ui-hint">点击歌单卡片仅查看歌曲、不更换当前播放；将鼠标移到卡片上点「播放整个歌单」才会切换并播放。观众点歌会优先插入，点歌队列为空后自动接回歌单下一首。</p>
+                <p class="ui-hint">点卡片查看歌曲，点卡片上的「播放整个歌单」按钮切换播放歌单；点歌优先，队列播完自动续播歌单。</p>
                 <div v-if="store.playlistError" class="ui-notice is-warning" role="alert">
                     {{ store.playlistError }}
                 </div>
                 <div v-if="!store.playlists.length && !store.playlistLoading" class="ui-empty">
-                    <span>{{ cookieState.loggedIn ? '未获取到歌单' : '登录 QQ 音乐后自动展示你的歌单' }}</span>
+                    <span>{{ cookieState.loggedIn ? '未获取到歌单' : `登录${platformName(store.platform)}后自动展示你的歌单` }}</span>
                 </div>
                 <div class="playlist-cards">
                     <div
@@ -191,6 +194,7 @@ import {
   playPlaylistSong,
   queryPlaylistSongs,
   playSongNow,
+  removeQueuedSong,
   refreshMusicCookieStatus,
   requestSong,
   setLoopPlaylist,
@@ -226,14 +230,23 @@ const platformOptions: Array<{
 const activePlatform = ref<MusicPlatformId>(store.platform);
 watch(() => store.platform, (value) => {
   activePlatform.value = value;
-  if (value === 'qq' && store.cookieStates.qq.loggedIn) void loadPlaylists();
+  if (value === 'kugou') void loadPlaylists();
 });
-watch(
-  () => store.cookieStates.qq.loggedIn,
-  (loggedIn, wasLoggedIn) => {
-    if (loggedIn && !wasLoggedIn && store.platform === 'qq') void loadPlaylists();
+
+// 只在平台或登录态真正变化时重载歌单；登录态轮询本身不应触发
+const playlistLoginKey = computed(() => {
+  const platform = store.platform;
+  const loggedIn =
+    platform === 'kugou' ||
+    ((platform === 'qq' || platform === 'netease') && store.cookieStates[platform]?.loggedIn);
+  return `${platform}:${loggedIn ? '1' : '0'}`;
+});
+watch(playlistLoginKey, (key) => {
+  const [platform, flag] = key.split(':');
+  if (flag === '1' && (platform === 'qq' || platform === 'netease' || platform === 'kugou')) {
+    void loadPlaylists();
   }
-);
+});
 
 const cookieState = computed(() => store.cookieStates[activePlatform.value]);
 
@@ -366,7 +379,12 @@ onMounted(() => {
     void refreshMusicCookieStatus(activePlatform.value);
   }, 5000);
   void refreshMusicCookieStatus(activePlatform.value);
-  if (store.platform === 'qq' && store.cookieStates.qq.loggedIn) void loadPlaylists();
+  if (
+    store.platform === 'kugou' ||
+    ((store.platform === 'qq' || store.platform === 'netease') && store.cookieStates[store.platform].loggedIn)
+  ) {
+    void loadPlaylists();
+  }
 });
 
 onUnmounted(() => {
@@ -379,11 +397,15 @@ div[SongRequestPage] {
     display: flex;
     flex-direction: column;
     gap: var(--ui-space-4);
+    min-width: 0;
+    // 覆盖全局 .ui-page 的 margin:0 auto：父级 .page-content 已在 .main-shell 内居中限宽，
+    // 这里再叠加 auto 外边距会在内容较宽时把横向可滚动区撑出来，产生多余横向滚动条。
+    margin: 0;
 }
 
 .platform-tabs {
     :deep(.el-tabs__header) { margin-bottom: 0; }
-    :deep(.el-tabs__content) { padding-top: var(--ui-space-3); }
+    :deep(.el-tabs__content) { padding-top: var(--ui-space-3); min-width: 0; }
 }
 
 .login-reason {
@@ -421,7 +443,7 @@ div[SongRequestPage] {
     margin-top: var(--ui-space-3);
 
     .ui-hint { margin: 0; flex-shrink: 0; }
-    :deep(.el-slider) { flex: 1 1 auto; }
+    :deep(.el-slider) { flex: 1 1 auto; min-width: 0; }
 }
 
 .now-playing {
@@ -543,12 +565,14 @@ div[SongRequestPage] {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: var(--ui-space-3);
     margin-top: var(--ui-space-3);
+    min-width: 0;
 }
 
 .playlist-card {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
     padding: var(--ui-space-2);
     background: var(--ui-surface-raised);
     border: 1px solid transparent;

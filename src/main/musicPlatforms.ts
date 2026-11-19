@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { BrowserWindow, ipcMain, session } from 'electron';
 import {
   clearCookies,
@@ -111,7 +112,6 @@ const qq: MusicPlatformAdapter = {
       const uin = pickQqUin(cookies);
       const skey = pickQqSkey(cookies);
       const loggedIn = Boolean(uin && skey);
-      console.log(`[qq-status] cookies=${cookies.length} uin=${uin || '(none)'} skey=${skey ? 'yes' : 'no'}`);
       return {
         ok: true,
         count: cookies.length,
@@ -223,12 +223,6 @@ const qq: MusicPlatformAdapter = {
         json?.playlists,
       ];
       const list: any[] = candidates.find((item) => Array.isArray(item)) || [];
-      if (list.length) {
-        console.log(`[music-playlists] 样本歌单项字段: ${JSON.stringify(list[0]).slice(0, 600)}`);
-      }
-      if (likedItems.length) {
-        console.log(`[music-playlists] 我喜欢项字段: ${JSON.stringify(likedItems[0]).slice(0, 600)}`);
-      }
 
       const seen = new Set<string>();
       const playlists: Array<{ id: string; name: string; count: number; cover: string }> = [];
@@ -416,6 +410,40 @@ const qq: MusicPlatformAdapter = {
   },
 };
 
+/** 通过登录态获取当前网易云账号 uid / 昵称 */
+async function getNeteaseAccount(): Promise<{ uid: string; nickname: string }> {
+  try {
+    const { status, text } = await httpGet(
+      'https://music.163.com/api/nuser/account/get',
+      NETEASE_URL
+    );
+    if (status !== 200) return { uid: '', nickname: '' };
+    const json = JSON.parse(text);
+    if (json?.code !== 200) return { uid: '', nickname: '' };
+    return {
+      uid: String(json.account?.id ?? json.profile?.userId ?? ''),
+      nickname: String(json.profile?.nickname || ''),
+    };
+  } catch (error) {
+    console.error('[netease-account] 获取账号失败', error);
+    return { uid: '', nickname: '' };
+  }
+}
+
+function toNeteaseSong(item: any): MusicSong {
+  return {
+    id: String(item?.id || ''),
+    name: String(item?.name || ''),
+    singer: Array.isArray(item?.ar)
+      ? item.ar.map((a: any) => a.name).join(' / ')
+      : Array.isArray(item?.artists)
+        ? item.artists.map((a: any) => a.name).join(' / ')
+        : '',
+    album: String(item?.al?.name || item?.album?.name || ''),
+    duration: Number(item?.dt || item?.duration || 0) / 1000,
+  };
+}
+
 const netease: MusicPlatformAdapter = {
   id: 'netease',
   name: '网易云音乐',
@@ -496,13 +524,97 @@ const netease: MusicPlatformAdapter = {
   },
 
   async playlists(): Promise<MusicPlaylistResult> {
-    return { ok: false, playlists: [], reason: '网易云音乐暂不支持歌单播放，请切换到 QQ 音乐' };
+    try {
+      const loginStatus = await this.status();
+      if (!loginStatus.loggedIn) {
+        return { ok: false, playlists: [], reason: '网易云音乐未登录，请先登录后再获取歌单' };
+      }
+      const account = await getNeteaseAccount();
+      if (!account.uid) {
+        return { ok: false, playlists: [], reason: '未获取到网易云平台账号 ID，请重新登录' };
+      }
+      const { status, text } = await httpGet(
+        `https://music.163.com/api/user/playlist?uid=${encodeURIComponent(account.uid)}&limit=100&offset=0`,
+        this.referer
+      );
+      if (status !== 200) return { ok: false, playlists: [], reason: `HTTP ${status}` };
+      const json = JSON.parse(text);
+      if (json?.code !== 200) {
+        return { ok: false, playlists: [], reason: `网易云返回 code=${json?.code}` };
+      }
+      const list: any[] = Array.isArray(json?.playlist) ? json.playlist : [];
+      const toPlaylist = (item: any) => ({
+        id: String(item?.id ?? ''),
+        name: String(item?.name || '未命名歌单'),
+        count: Number(item?.trackCount || 0),
+        cover: String(item?.coverImgUrl || '').replace(/^http:\/\//, 'https://'),
+      });
+      const seen = new Set<string>();
+      const playlists: Array<{ id: string; name: string; count: number; cover: string }> = [];
+      // 「我喜欢的音乐」固定排在首位，作为默认歌单
+      const liked = list.find(
+        (item) => item?.specialType === 1 || /我喜欢的音乐|我喜欢/.test(String(item?.name || ''))
+      );
+      if (liked) {
+        const playlist = toPlaylist(liked);
+        playlist.name = '我喜欢';
+        if (playlist.id) {
+          seen.add(playlist.id);
+          playlists.push(playlist);
+        }
+      }
+      for (const item of list) {
+        const playlist = toPlaylist(item);
+        if (!playlist.id || seen.has(playlist.id)) continue;
+        seen.add(playlist.id);
+        playlists.push(playlist);
+      }
+      return { ok: true, playlists };
+    } catch (error) {
+      return { ok: false, playlists: [], reason: String(error) };
+    }
   },
-  async playlistSongs(): Promise<MusicPlaylistSongsResult> {
-    return { ok: false, songs: [], reason: '网易云音乐暂不支持歌单播放，请切换到 QQ 音乐' };
+
+  async playlistSongs(id: string): Promise<MusicPlaylistSongsResult> {
+    try {
+      if (!id) return { ok: false, songs: [], reason: '缺少歌单 ID' };
+      const { status, text } = await httpGet(
+        `https://music.163.com/api/playlist/detail?id=${encodeURIComponent(id)}`,
+        this.referer
+      );
+      if (status !== 200) return { ok: false, songs: [], reason: `HTTP ${status}` };
+      const json = JSON.parse(text);
+      if (json?.code !== 200) {
+        return { ok: false, songs: [], reason: `网易云返回 code=${json?.code}` };
+      }
+      const tracks: any[] = Array.isArray(json?.result?.tracks) ? json.result.tracks : [];
+      const songs = tracks.filter((item) => item?.id).map(toNeteaseSong);
+      return { ok: true, songs };
+    } catch (error) {
+      return { ok: false, songs: [], reason: String(error) };
+    }
   },
-  async lyric(): Promise<MusicLyricResult> {
-    return { ok: false, lyric: '', trans: '', reason: '网易云音乐暂不支持歌词展示' };
+  async lyric(song: MusicSong): Promise<MusicLyricResult> {
+    try {
+      if (!song?.id) return { ok: false, lyric: '', trans: '', reason: '缺少歌曲 ID' };
+      const url =
+        'https://music.163.com/api/song/lyric?id=' +
+        encodeURIComponent(song.id) +
+        '&lv=1&kv=1&tv=-1';
+      const { status, text } = await httpGet(url, this.referer);
+      if (status !== 200) return { ok: false, lyric: '', trans: '', reason: `HTTP ${status}` };
+      const json = JSON.parse(text);
+      if (json?.code !== 200) {
+        return { ok: false, lyric: '', trans: '', reason: `网易云返回 code=${json?.code}` };
+      }
+      return {
+        ok: true,
+        lyric: String(json?.lrc?.lyric || ''),
+        trans: String(json?.tlyric?.lyric || ''),
+      };
+    } catch (error) {
+      return { ok: false, lyric: '', trans: '', reason: String(error) };
+    }
   },
 
   importCookie(cookieString: string): Promise<MusicCookieStatus> {
@@ -520,6 +632,13 @@ function getKugouMid(): string {
   }
   return kugouMid;
 }
+
+function md5(text: string): string {
+  return createHash('md5').update(text, 'utf-8').digest('hex');
+}
+
+const KUGOU_SEARCH_SECRET = 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt';
+const KUGOU_SONGINFO_SECRET = 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt';
 
 const kugou: MusicPlatformAdapter = {
   id: 'kugou',
@@ -546,27 +665,95 @@ const kugou: MusicPlatformAdapter = {
   },
 
   async search(keyword: string): Promise<MusicSearchResult> {
+    const word = String(keyword || '').trim();
+    const mapSigned = (list: any[]): MusicSong[] =>
+      list
+        .filter((item) => item?.FileHash || item?.hash)
+        .map((item) => {
+          const hash = String(item.FileHash || item.hash || '');
+          const encodeId = String(item.EMixSongID || item.encode_album_audio_id || '');
+          return {
+            id: hash,
+            name: String(item.songname || item.SongName || ''),
+            singer: String(item.singername || item.SingerName || ''),
+            album: String(item.albumname || item.AlbumName || ''),
+            duration: Number(item.duration || item.Duration || 0),
+            extra: {
+              hash,
+              album_id: String(item.album_id || item.AlbumID || ''),
+              audio_id: String(item.album_audio_id || item.Audioid || item.Scid || ''),
+              encode_album_audio_id: encodeId,
+            },
+          };
+        });
+
+    try {
+      const cookies = await readCookies(KUGOU_URL, 'kugou.com');
+      const mid = findCookie(cookies, 'kg_mid')?.value || getKugouMid();
+      const dfid = findCookie(cookies, 'kg_dfid')?.value || '0R7g5f2OX6eY2EBfN92rrRN0';
+      const token =
+        findCookie(cookies, 'token')?.value || findCookie(cookies, 't')?.value || '';
+      const userid =
+        findCookie(cookies, 'userid')?.value ||
+        findCookie(cookies, 'KugooID')?.value ||
+        findCookie(cookies, 'kugoo_uid')?.value ||
+        '0';
+      const clienttime = String(Date.now());
+      const signature = md5(
+        KUGOU_SEARCH_SECRET +
+          'appid=1014bitrate=0callback=callback123clienttime=' + clienttime +
+          'clientver=1000dfid=' + dfid +
+          'filter=10inputtype=0iscorrection=1isfuzzy=0keyword=' + word +
+          'mid=' + mid +
+          'page=1pagesize=30platform=WebFilterprivilege_filter=0srcappid=2919token=' + token +
+          'userid=' + userid + 'uuid=' + mid + KUGOU_SEARCH_SECRET
+      );
+      const params = new URLSearchParams({
+        callback: 'callback123',
+        srcappid: '2919',
+        clientver: '1000',
+        clienttime,
+        mid,
+        uuid: mid,
+        dfid,
+        keyword: word,
+        page: '1',
+        pagesize: '30',
+        bitrate: '0',
+        isfuzzy: '0',
+        inputtype: '0',
+        platform: 'WebFilter',
+        userid,
+        iscorrection: '1',
+        privilege_filter: '0',
+        filter: '10',
+        token,
+        appid: '1014',
+        signature,
+      });
+      const { status, text } = await httpGet(
+        `https://complexsearch.kugou.com/v2/search/song?${params.toString()}`,
+        this.referer
+      );
+      if (status === 200) {
+        const json = parseJsonp(text);
+        const songs = mapSigned(json?.data?.lists || []);
+        if (songs.length) return { ok: true, songs };
+      }
+    } catch (error) {
+      console.error('[kugou-search] 签名搜索失败，回退旧接口', error);
+    }
+
     try {
       const url =
         'https://songsearch.kugou.com/song_search_v2?keyword=' +
-        encodeURIComponent(String(keyword || '').trim()) +
+        encodeURIComponent(word) +
         '&page=1&pagesize=10&platform=WebFilter&filter=2&iscorrection=1&fuzzy_privacy=0&userid=0';
       const { status, text } = await httpGet(url, this.referer, { 'User-Agent': UA });
       if (status !== 200) return { ok: false, songs: [], reason: `HTTP ${status}` };
       const json = JSON.parse(text);
       if (json?.status !== 1) return { ok: false, songs: [], reason: `search status ${json?.status}` };
-      const list: any[] = json?.data?.lists || [];
-      const songs: MusicSong[] = list
-        .filter((item) => item?.FileHash)
-        .map((item) => ({
-          id: String(item.FileHash),
-          name: String(item.SongName || ''),
-          singer: String(item.SingerName || ''),
-          album: String(item.AlbumName || ''),
-          duration: Number(item.Duration || 0),
-          extra: { hash: String(item.FileHash), album_id: String(item.AlbumID || '') },
-        }));
-      return { ok: true, songs };
+      return { ok: true, songs: mapSigned(json?.data?.lists || []) };
     } catch (error) {
       return { ok: false, songs: [], reason: String(error) };
     }
@@ -582,24 +769,130 @@ const kugou: MusicPlatformAdapter = {
         .join('; ');
       const hash = song.extra?.hash || song.id;
       const albumId = song.extra?.album_id || '';
-      const url =
-        'https://wwwapi.kugou.com/yy/index.php?r=play/getdata&hash=' +
-        encodeURIComponent(hash) +
-        '&album_id=' +
-        encodeURIComponent(albumId) +
-        '&mid=' +
-        encodeURIComponent(mid) +
-        '&platid=4';
-      const { status, text } = await httpGet(url, this.referer, {
-        Cookie: `${cookieHeader}; kg_mid=${mid}`,
+      const audioId = song.extra?.audio_id || '';
+      let encodeAudioId = song.extra?.encode_album_audio_id || '';
+      const dfid = findCookie(cookies, 'kg_dfid')?.value || '34dlds4MjPyk0XgC5n0MobxL';
+      const params = new URLSearchParams({
+        r: 'play/getdata',
+        hash,
+        album_id: albumId,
+        album_audio_id: audioId,
+        encode_album_audio_id: encodeAudioId,
+        dfid,
+        appid: '1014',
+        mid,
+        platid: '4',
+        _: String(Date.now()),
       });
-      if (status !== 200) return { ok: false, url: '', reason: `HTTP ${status}` };
-      const json = JSON.parse(text);
-      if (json?.err_code) {
-        return { ok: false, url: '', reason: `酷狗返回错误 ${json.err_code}（版权受限或需要登录）` };
+      const query = Array.from(params.entries())
+        .filter(([, value]) => value !== '')
+        .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+        .join('&');
+      const headers = { Cookie: `${cookieHeader}; kg_mid=${mid}; kg_dfid=${dfid}` };
+      let playUrl = '';
+
+      // 优先使用新版 songinfo 接口（会员歌曲走这里，需要 token/userid）
+      const token =
+        findCookie(cookies, 'token')?.value || findCookie(cookies, 't')?.value || '';
+      const userid =
+        findCookie(cookies, 'userid')?.value ||
+        findCookie(cookies, 'KugooID')?.value ||
+        findCookie(cookies, 'kugoo_uid')?.value ||
+        '';
+
+      // 歌单歌曲接口只返回数字 album_audio_id，不返回 EMixSongID（encode_album_audio_id）。
+      // 缺少它就无法走会员所需的新版 songinfo 接口，只能回落到会报 20010 的旧 getdata。
+      // 这里用 hash 回查搜索结果精确补齐同一首歌的 EMixSongID。
+      if (!encodeAudioId && hash) {
+        try {
+          const searchKeyword = `${song.singer || ''} ${song.name || ''}`.trim();
+          const searched = await kugou.search(searchKeyword);
+          const matched = searched.songs.find(
+            (item) => (item.extra?.hash || item.id || '').toUpperCase() === hash.toUpperCase()
+          );
+          encodeAudioId = matched?.extra?.encode_album_audio_id || '';
+        } catch (error) {
+          console.error('[kugou-playurl] 回查补齐 encodeId 失败', error);
+        }
       }
-      const playUrl = String(json?.data?.play_url || json?.data?.url || '');
-      if (!playUrl) return { ok: false, url: '', reason: '未获取到播放地址，请确认已登录酷狗' };
+
+      if (token && userid && encodeAudioId) {
+        try {
+          const clienttime = String(Date.now());
+          const songSignature = md5(
+            KUGOU_SONGINFO_SECRET +
+              'appid=1014clienttime=' + clienttime +
+              'clientver=20000dfid=' + dfid +
+              'encode_album_audio_id=' + encodeAudioId +
+              'mid=' + mid +
+              'platid=4srcappid=2919token=' + token +
+              'userid=' + userid + 'uuid=' + mid + KUGOU_SONGINFO_SECRET
+          );
+          const songParams = new URLSearchParams({
+            srcappid: '2919',
+            clientver: '20000',
+            clienttime,
+            mid,
+            uuid: mid,
+            dfid,
+            appid: '1014',
+            platid: '4',
+            encode_album_audio_id: encodeAudioId,
+            token,
+            userid,
+            signature: songSignature,
+          });
+          const songResponse = await httpGet(
+            `https://wwwapi.kugou.com/play/songinfo?${songParams.toString()}`,
+            this.referer,
+            headers
+          );
+          if (songResponse.status === 200) {
+            const songJson = JSON.parse(songResponse.text);
+            playUrl = String(
+              songJson?.data?.play_url ||
+                songJson?.data?.play_backup_url ||
+                songJson?.data?.url ||
+                ''
+            );
+            if (!playUrl) {
+              console.error(
+                `[kugou-playurl] songinfo 未返回地址 err=${songJson?.err_code || songJson?.error_code || ''} status=${songJson?.status}`
+              );
+            }
+          }
+        } catch (error) {
+          console.error('[kugou-playurl] songinfo 失败', error);
+        }
+      }
+
+      // 兼容旧版 getdata 接口
+      if (!playUrl) {
+        const hosts = ['https://wwwapi.kugou.com/yy/index.php', 'https://www.kugou.com/yy/index.php'];
+        let json: any = null;
+        for (const host of hosts) {
+          const { status, text } = await httpGet(`${host}?${query}`, this.referer, headers);
+          if (status !== 200) continue;
+          try {
+            json = JSON.parse(text);
+          } catch {
+            continue;
+          }
+          if (json?.err_code) {
+            continue;
+          }
+          if (json?.data?.play_url || json?.data?.url) break;
+        }
+        playUrl = String(json?.data?.play_url || json?.data?.url || '');
+        if (!playUrl) {
+          const errCode = json?.err_code || 'unknown';
+          return {
+            ok: false,
+            url: '',
+            reason: `酷狗返回错误 ${errCode}（请确认已登录会员账号且设备 Cookie 有效）`,
+          };
+        }
+      }
       return { ok: true, url: playUrl };
     } catch (error) {
       return { ok: false, url: '', reason: String(error) };
@@ -607,13 +900,134 @@ const kugou: MusicPlatformAdapter = {
   },
 
   async playlists(): Promise<MusicPlaylistResult> {
-    return { ok: false, playlists: [], reason: '酷狗音乐暂不支持歌单播放，请切换到 QQ 音乐' };
+    try {
+      const url =
+        'http://mobilecdnbj.kugou.com/api/v3/tag/specialList?plat=0&page=1&pagesize=30&ugc=1&sort=2';
+      const { status, text } = await httpGet(url, this.referer);
+      if (status !== 200) return { ok: false, playlists: [], reason: `HTTP ${status}` };
+      const json = JSON.parse(text);
+      if (json?.status !== 1) {
+        return { ok: false, playlists: [], reason: `酷狗返回 status=${json?.status}` };
+      }
+      const list: any[] = Array.isArray(json?.data?.info) ? json.data.info : [];
+      const base = list
+        .filter((item) => item?.specialid)
+        .map((item) => ({
+          id: String(item.specialid),
+          name: String(item.specialname || '未命名歌单'),
+          cover: String(item.imgurl || '').replace('{size}', '240').replace(/^http:\/\//, 'https://'),
+          songcount: Number(item.songcount || 0),
+        }));
+      // 列表接口不返回歌曲数（percount 恒为 0），逐条补拉详情接口取真实 songcount，失败回退 0。
+      const playlists = await Promise.all(
+        base.map(async (item) => {
+          let count = item.songcount;
+          if (!count) {
+            try {
+              const detail = await httpGet(
+                `http://mobilecdnbj.kugou.com/api/v3/special/info?specialid=${encodeURIComponent(item.id)}`,
+                this.referer,
+                {},
+                5000
+              );
+              if (detail.status === 200) {
+                const detailJson = JSON.parse(detail.text);
+                count = Number(detailJson?.data?.songcount || 0);
+              }
+            } catch {
+              // 详情失败时保留 0，不影响歌单本身展示
+            }
+          }
+          return { id: item.id, name: item.name, count, cover: item.cover };
+        })
+      );
+      return { ok: true, playlists };
+    } catch (error) {
+      return { ok: false, playlists: [], reason: String(error) };
+    }
   },
-  async playlistSongs(): Promise<MusicPlaylistSongsResult> {
-    return { ok: false, songs: [], reason: '酷狗音乐暂不支持歌单播放，请切换到 QQ 音乐' };
+
+  async playlistSongs(id: string): Promise<MusicPlaylistSongsResult> {
+    try {
+      if (!id) return { ok: false, songs: [], reason: '缺少歌单 ID' };
+      const url =
+        'http://mobilecdnbj.kugou.com/api/v3/special/song?specialid=' +
+        encodeURIComponent(id) +
+        '&page=1&pagesize=100';
+      const { status, text } = await httpGet(url, this.referer);
+      if (status !== 200) return { ok: false, songs: [], reason: `HTTP ${status}` };
+      const json = JSON.parse(text);
+      if (json?.status !== 1) {
+        return { ok: false, songs: [], reason: `酷狗返回 status=${json?.status}` };
+      }
+      const list: any[] = Array.isArray(json?.data?.info) ? json.data.info : [];
+      const songs: MusicSong[] = list
+        .filter((item) => item?.hash)
+        .map((item) => {
+          const filename = String(item.filename || '');
+          const parts = filename.split(/\s+-\s+/);
+          const name = parts.length > 1 ? parts.slice(1).join(' - ') : String(item.songname || filename);
+          const singer = parts.length > 1 ? parts[0] : String(item.singername || '');
+          const hash = String(item.hash || '');
+          return {
+            id: hash,
+            name,
+            singer,
+            album: String(item.albumname || ''),
+            duration: Number(item.duration || 0),
+            extra: {
+              hash,
+              album_id: String(item.album_id || ''),
+              audio_id: String(item.audio_id || item.album_audio_id || ''),
+            },
+          };
+        });
+      return { ok: true, songs };
+    } catch (error) {
+      return { ok: false, songs: [], reason: String(error) };
+    }
   },
-  async lyric(): Promise<MusicLyricResult> {
-    return { ok: false, lyric: '', trans: '', reason: '酷狗音乐暂不支持歌词展示' };
+  async lyric(song: MusicSong): Promise<MusicLyricResult> {
+    try {
+      const hash = song.extra?.hash || song.id;
+      if (!hash) return { ok: false, lyric: '', trans: '', reason: '缺少歌曲 Hash' };
+      const audioId = song.extra?.audio_id || '';
+      const searchUrl =
+        'https://krcs.kugou.com/search?ver=1&man=yes&client=mobi&keyword=&duration=&hash=' +
+        encodeURIComponent(hash) +
+        '&album_audio_id=' +
+        encodeURIComponent(audioId);
+      const searchResponse = await httpGet(searchUrl, this.referer);
+      if (searchResponse.status !== 200) {
+        return { ok: false, lyric: '', trans: '', reason: `HTTP ${searchResponse.status}` };
+      }
+      const searchJson = JSON.parse(searchResponse.text);
+      const candidates: any[] = Array.isArray(searchJson?.candidates) ? searchJson.candidates : [];
+      const candidate =
+        candidates.find((item) => {
+          const name = String(item?.song || '').trim();
+          return name && name === song.name;
+        }) || candidates[0];
+      if (!candidate?.id || !candidate?.accesskey) {
+        return { ok: false, lyric: '', trans: '', reason: '未找到匹配歌词' };
+      }
+      const downloadUrl =
+        'https://krcs.kugou.com/download?ver=1&client=mobi&fmt=lrc&id=' +
+        encodeURIComponent(String(candidate.id)) +
+        '&accesskey=' +
+        encodeURIComponent(String(candidate.accesskey));
+      const downloadResponse = await httpGet(downloadUrl, this.referer);
+      if (downloadResponse.status !== 200) {
+        return { ok: false, lyric: '', trans: '', reason: `HTTP ${downloadResponse.status}` };
+      }
+      const downloadJson = JSON.parse(downloadResponse.text);
+      const content = String(downloadJson?.content || '');
+      if (!content) return { ok: false, lyric: '', trans: '', reason: '歌词内容为空' };
+      const lrc = Buffer.from(content, 'base64').toString('utf-8').replace(/^\uFEFF/, '');
+      return { ok: true, lyric: lrc, trans: '' };
+    } catch (error) {
+      return { ok: false, lyric: '', trans: '', reason: String(error) };
+    }
   },
 
   importCookie(cookieString: string): Promise<MusicCookieStatus> {
@@ -636,6 +1050,9 @@ let loginWindow: BrowserWindow | null = null;
 let autoCloseTimer: ReturnType<typeof setInterval> | null = null;
 let loginAdapter: MusicPlatformAdapter | null = null;
 
+/** 登录成功后自动关闭登录窗口 */
+const AUTO_CLOSE_LOGIN_WINDOW = true;
+
 /** 登录页发生跳转/关闭时通知渲染层立即刷新登录态 */
 function notifyLoginChanged(platform: MusicPlatformId): void {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -655,6 +1072,7 @@ function stopAutoClose(): void {
  * status() 只读本地 Cookie，开销很低，用轮询兜底覆盖页面静止时完成登录的情况。
  */
 async function tryAutoCloseLogin(adapter: MusicPlatformAdapter): Promise<void> {
+  if (!AUTO_CLOSE_LOGIN_WINDOW) return;
   if (!loginWindow || loginWindow.isDestroyed() || loginAdapter?.id !== adapter.id) return;
   try {
     const status = await adapter.status();
@@ -787,7 +1205,6 @@ export function installMusic(): void {
   });
 
   ipcMain.handle('music-search', async (_event, platform: MusicPlatformId, keyword: string) => {
-    console.log(`[music-search] 收到请求 platform=${platform} keyword=${keyword}`);
     const adapter = getAdapter(platform);
     if (!adapter) return { ok: false, songs: [], reason: '未知平台' };
     const result = await adapter.search(keyword);
@@ -796,7 +1213,6 @@ export function installMusic(): void {
   });
 
   ipcMain.handle('music-play-url', async (_event, platform: MusicPlatformId, song: MusicSong) => {
-    console.log(`[music-play-url] 收到请求 platform=${platform} song=${song?.name || song?.id || ''}`);
     const adapter = getAdapter(platform);
     if (!adapter) return { ok: false, url: '', reason: '未知平台' };
     const result = await adapter.playUrl(song);

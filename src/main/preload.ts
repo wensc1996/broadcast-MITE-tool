@@ -2,17 +2,11 @@ import {contextBridge, ipcRenderer} from 'electron';
 
 /** 统一处理音乐 IPC 错误，便于在界面定位是哪个调用失败 */
 function invokeMusic(label: string, channel: string, ...args: any[]): Promise<any> {
-  console.log(`[music ipc] call ${label}`, ...args.map((arg) => (typeof arg === 'object' ? JSON.stringify(arg) : arg)));
-  return ipcRenderer.invoke(channel, ...args)
-    .then((result) => {
-      console.log(`[music ipc] done ${label}`, result);
-      return result;
-    })
-    .catch((error: any) => {
-      const message = error && error.message ? error.message : String(error);
-      console.error(`[music ipc] ${label} 失败:`, error);
-      throw new Error(`[${label}] ${message}`);
-    });
+  return ipcRenderer.invoke(channel, ...args).catch((error: any) => {
+    const message = error && error.message ? error.message : String(error);
+    console.error(`[music ipc] ${label} 失败:`, error);
+    throw new Error(`[${label}] ${message}`);
+  });
 }
 
 contextBridge.exposeInMainWorld('electronAPI', {

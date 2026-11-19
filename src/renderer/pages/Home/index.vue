@@ -31,6 +31,15 @@
                             <el-button type="warning" plain @click="onClearDouyinUserInfo">清除登录</el-button>
                         </el-tooltip>
                     </div>
+                    <div class="douyin-status">
+                        <span class="douyin-status__dot" :class="liveState.douyinCookie.loggedIn ? 'is-on' : 'is-off'"></span>
+                        <span class="douyin-status__label">
+                            抖音账号：{{ liveState.douyinCookie.loggedIn ? '已登录' : '未登录' }}
+                            <template v-if="liveState.douyinCookie.loggedIn">（{{ liveState.douyinCookie.count }} 条 Cookie）</template>
+                        </span>
+                        <el-button link size="small" @click="onRefreshDouyinStatus">刷新</el-button>
+                        <el-button v-if="!liveState.douyinCookie.loggedIn" link size="small" type="primary" @click="openDouyinLogin">去登录</el-button>
+                    </div>
                     <p class="ui-hint" id="room-hint">输入房间号后按回车可直接连接；连接前会先完成抖音登录与数据初始化。</p>
                     <div v-if="broadcastRoomMessage.rnFlag" class="ui-notice is-warning" role="alert">
                         请输入正确的房间号（8-12 位数字）
@@ -83,7 +92,7 @@
 
 <script setup lang="ts">
 import Right from './Right.vue';
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { formatDate } from '../../utils/index';
 import { useBroadcastRoomMessage } from '../../store/broadcastRoomMessage';
@@ -94,6 +103,7 @@ import {
   gotoConnect,
   liveState,
   openDouyinLogin,
+  refreshDouyinCookieStatus,
   toggleChatListWindow,
 } from '../../services/liveService';
 
@@ -136,6 +146,20 @@ const onClearDouyinUserInfo = async () => {
         ElMessage.warning(`已清除 ${result.removed} 条，仍有 ${result.remaining} 条残留 ${result.reason ?? ''}`);
     }
 };
+
+const onRefreshDouyinStatus = () => void refreshDouyinCookieStatus();
+let douyinStatusTimer: ReturnType<typeof setInterval> | null = null;
+onMounted(() => {
+    void refreshDouyinCookieStatus();
+    // 登录窗口由主进程抓到 Cookie 后自动关闭，这里定时同步登录态到界面
+    douyinStatusTimer = setInterval(() => void refreshDouyinCookieStatus(), 5000);
+});
+onUnmounted(() => {
+    if (douyinStatusTimer) {
+        clearInterval(douyinStatusTimer);
+        douyinStatusTimer = null;
+    }
+});
 </script>
 
 <style scoped lang="less">
@@ -172,6 +196,33 @@ div[Home] {
     font-size: var(--ui-font-xs);
     color: var(--ui-text-secondary);
     margin-bottom: var(--ui-space-2);
+}
+
+.douyin-status {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    margin-top: var(--ui-space-3);
+    padding: var(--ui-space-2) var(--ui-space-3);
+    background: var(--ui-surface-raised);
+    border-radius: var(--ui-radius-sm);
+    font-size: var(--ui-font-sm);
+
+    &__dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+
+        &.is-on { background: var(--ui-success, #3ddc84); }
+        &.is-off { background: var(--ui-text-muted, #7c8794); }
+    }
+
+    &__label {
+        flex: 1 1 auto;
+        min-width: 0;
+        color: var(--ui-text);
+    }
 }
 
 .room-row {

@@ -7,7 +7,6 @@ import { join } from 'path';
  *
  * 源码版本不再手工改打包产物，逻辑全部落在 src 里，重新 build 后随 bundle 一起生效。
  */
-export const FIX_VERSION = 'giftfix-src-1';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -245,6 +244,18 @@ async function readSessionCookies(): Promise<any[]> {
   return cachedCookies;
 }
 
+/** 实时读取登录 Cookie（绕过缓存），供登录窗口自动关窗轮询使用 */
+export async function isDouyinLoggedIn(): Promise<boolean> {
+  try {
+    const byUrl = await session.defaultSession.cookies.get({ url: 'https://live.douyin.com/' });
+    const byDomain = await session.defaultSession.cookies.get({ domain: 'douyin.com' });
+    const names = new Set(byUrl.concat(byDomain).map((cookie) => cookie.name));
+    return names.has('sessionid') || names.has('sid_guard');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 只对 im/fetch 的 HTTP 请求做 Cookie 全量合并。
  * wss 握手完全交给 Chromium：实测把 sessionid / sid_guard 等 host-only 登录 Cookie
@@ -301,7 +312,6 @@ function installCookieMerge(): void {
         });
     }
   );
-  probeLog('Cookie 策略：im/fetch HTTP 全量合并；wss 握手交给 Chromium（不注入，避免 1006）');
 }
 
 /**
@@ -320,7 +330,6 @@ export function attachDouyinTap(win: BrowserWindow): void {
         pending.catch((error: any) => probeLog(`Network.enable 失败 ${error}`));
       }
       wc.__miteDouyinTapAttached = true;
-      probeLog(`WS 握手拦截已注册（${FIX_VERSION} CDP抓帧）`);
     } catch (error) {
       wc.__miteDouyinTapAttached = false;
       probeLog(`CDP attach 失败 ${error}`);
@@ -472,6 +481,4 @@ export function installDouyinFix(fixHooks: DouyinFixHooks): void {
   });
 
   installCookieMerge();
-  probeLog(`日志文件 ${getLogFile()}`);
-  probeLog(`补丁已加载 ${FIX_VERSION}`);
 }

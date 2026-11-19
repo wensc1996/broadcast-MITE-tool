@@ -49,7 +49,11 @@
                                 <template v-else>
                                     <div class="row ai-c">
                                         <span class="fs-0">盲盒</span>
-                                        <el-switch v-model="trigger.timeIsRandom" aria-label="盲盒模式" />
+                                        <el-tooltip :content="trigger.timeIsRandom
+                                            ? '当前：盲盒开启，每次命中在设定区间内随机加时'
+                                            : '当前：盲盒关闭，按固定时长加时'" placement="top">
+                                            <el-switch v-model="trigger.timeIsRandom" aria-label="盲盒模式" />
+                                        </el-tooltip>
                                     </div>
                                     <div class="flex1 row ai-c" v-if="!trigger.timeIsRandom">
                                         <el-input-number v-model="trigger.timeValue" :step="1" step-strictly
@@ -62,7 +66,11 @@
                                     </div>
                                     <div class="flex1 row ai-c" v-else>
                                         <span class="fs-0">极端模式</span>
-                                        <el-switch v-model="trigger.timeForceRandom" aria-label="极端模式" />
+                                        <el-tooltip :content="trigger.timeForceRandom
+                                            ? '当前：极端模式开启，整单只随机一次再乘以礼物数量，波动更大'
+                                            : '当前：极端模式关闭，每个礼物分别随机再累加，波动较小'" placement="top">
+                                            <el-switch v-model="trigger.timeForceRandom" aria-label="极端模式" />
+                                        </el-tooltip>
                                         <el-input-number v-model="trigger.timeRandomMin" :step="1" step-strictly
                                             class="flex1" aria-label="最小秒数" />
                                         <span class="unit">秒</span>

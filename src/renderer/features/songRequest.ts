@@ -14,17 +14,9 @@ let generation = 0;
 let repeatItem: MusicQueueItem | null = null;
 const lastRequestAt = new Map<string, number>();
 
-/** 同时输出到渲染控制台和主进程终端，便于排查整条链路 */
-function debug(label: string, data?: unknown): void {
-  let message = `[music] ${label}`;
-  if (data !== undefined) {
-    try {
-      message += ` ${JSON.stringify(data)}`;
-    } catch (error) {
-      message += ` ${String(data)}`;
-    }
-  }
-  console.log(message);
+/** 关键节点日志：同时输出到渲染控制台和主进程终端 */
+function debug(message: string): void {
+  console.log(`[music] ${message}`);
   try {
     window.electronAPI.probeLog?.(message);
   } catch (error) {
@@ -51,26 +43,9 @@ export function parseSongKeyword(text: string, command: string): string {
   return keyword;
 }
 
-function normalize(text: string): string {
-  return String(text || '')
-    .toLowerCase()
-    .replace(/[\s（）()【】\[\]'’"“”·\-_]/g, '');
-}
-
-function pickBestSong(songs: MusicSong[], keyword: string): MusicSong | null {
-  if (!songs.length) return null;
-  const target = normalize(keyword);
-  let best = songs[0];
-  let bestScore = Number.MAX_SAFE_INTEGER;
-  for (const song of songs) {
-    const name = normalize(song.name);
-    const score = name === target ? 0 : name.startsWith(target) ? 1 : name.includes(target) ? 2 : 3;
-    if (score < bestScore) {
-      bestScore = score;
-      best = song;
-    }
-  }
-  return best;
+/** 默认选择与网页搜索一致的第一条结果 */
+function pickBestSong(songs: MusicSong[], _keyword: string): MusicSong | null {
+  return songs[0] || null;
 }
 
 let lyricListenerBound = false;
@@ -215,11 +190,6 @@ function takeNextItem(store: ReturnType<typeof useMusicStore>): MusicQueueItem |
 
 /** 串行播放队列：点歌优先，队列空时接歌单；一首结束/失败后自动播放下一首 */
 async function playbackLoop(): Promise<void> {
-  debug('playbackLoop 调用', {
-    loopRunning,
-    queueLength: useMusicStore().queue.length,
-    playlistActive: useMusicStore().playlistActive,
-  });
   if (loopRunning) return;
   loopRunning = true;
   try {
@@ -234,7 +204,6 @@ async function playbackLoop(): Promise<void> {
         repeatItem = store.repeatMode === 'single' ? item : null;
       }
       if (!item) {
-        debug('playbackLoop 点歌队列与歌单均为空，结束');
         store.current = null;
         repeatItem = null;
         store.lyricLines = [];
@@ -246,12 +215,11 @@ async function playbackLoop(): Promise<void> {
       store.lastError = '';
       store.paused = false;
       try {
-        debug('请求播放地址', { platform: item.platform, song: item.song });
         const plainSong = JSON.parse(JSON.stringify(item.song)) as MusicSong;
         const result = await window.electronAPI.musicPlayUrl(item.platform, plainSong);
-        debug('播放地址返回', result);
         if (currentGeneration !== generation) continue;
         if (!result.ok || !result.url) throw new Error(result.reason || '获取播放地址失败');
+        debug(`开始播放：${item.song.name} - ${item.song.singer}（${item.platform}）`);
         void loadLyric(item.platform, item.song, currentGeneration);
         const player = getAudio();
         player.src = result.url;
@@ -271,7 +239,6 @@ async function playbackLoop(): Promise<void> {
       }
       // 播放出错时避免单曲循环疯狂重试同一首
       if (store.lastError && store.repeatMode === 'single') {
-        debug('单曲循环播放失败，退出循环');
         repeatItem = null;
         store.repeatMode = 'list';
       }
@@ -303,9 +270,7 @@ export async function requestSong(
 
   let result;
   try {
-    debug('发起搜索', { platform: store.platform, keyword });
     result = await window.electronAPI.musicSearch(store.platform, keyword);
-    debug('搜索返回', result);
   } catch (error) {
     store.lastError = String(error);
     return { ok: false, message: `搜索失败：${String(error)}` };
@@ -315,7 +280,6 @@ export async function requestSong(
     return { ok: false, message: result.reason || '搜索失败' };
   }
   const song = pickBestSong(result.songs, keyword);
-  debug('选中的歌曲', song);
   if (!song) return { ok: false, message: `未找到歌曲：${keyword}` };
 
   const item: MusicQueueItem = {
@@ -382,11 +346,18 @@ export function playSongNow(item: MusicQueueItem): void {
   void playbackLoop();
 }
 
+/** 从点歌队列移除指定歌曲，不影响正在播放的曲目 */
+export function removeQueuedSong(key: string): void {
+  const store = useMusicStore();
+  const index = store.queue.findIndex((song) => song.key === key);
+  if (index >= 0) store.queue.splice(index, 1);
+}
+
 /** 拉取当前登录账号的歌单列表（目前仅 QQ 音乐支持） */
 export async function loadPlaylists(): Promise<boolean> {
   const store = useMusicStore();
-  if (store.platform !== 'qq') {
-    store.playlistError = '歌单播放仅支持 QQ 音乐，请切换到 QQ 音乐';
+  if (store.platform !== 'qq' && store.platform !== 'netease' && store.platform !== 'kugou') {
+    store.playlistError = '歌单播放仅支持 QQ 音乐、网易云音乐和酷狗音乐';
     return false;
   }
   store.playlistLoading = true;
@@ -438,7 +409,6 @@ export async function selectPlaylist(id: string): Promise<boolean> {
 
 /** 播放整个歌单：歌单作为背景播放源，点歌队列插入时会优先播放 */
 export async function playPlaylist(playlist: MusicPlaylist): Promise<boolean> {
-  debug('播放整个歌单', { id: playlist.id, name: playlist.name });
   if (!(await selectPlaylist(playlist.id))) return false;
   const store = useMusicStore();
   store.playlistCursor = 0;

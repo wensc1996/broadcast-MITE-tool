@@ -260,7 +260,8 @@ body.window-main div[Title] {
         min-height: 40px;
         padding: 0 var(--ui-space-3);
         box-sizing: border-box;
-        background-color: transparent;
+        // 在用户设置的背景色上叠一层半透明黑，让标题栏比内容区更深一点
+        background-color: rgba(0, 0, 0, 0.55);
         border-bottom: 1px solid var(--ui-border);
         color: var(--ui-text);
 
