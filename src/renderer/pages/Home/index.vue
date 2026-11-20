@@ -80,6 +80,86 @@
             <section class="right flex1 fs-0" aria-label="实时消息">
                 <div class="right-top">
                     <h2 class="ui-section-title">实时消息</h2>
+                    <div class="tts-control">
+                        <el-tooltip content="开启后朗读新到的弹幕和礼物" placement="top">
+                            <div class="tts-switch">
+                                <span>朗读弹幕</span>
+                                <el-switch v-model="broadcastRoomMessage.chatTtsEnabled" size="small" />
+                            </div>
+                        </el-tooltip>
+                        <el-popover
+                            v-model:visible="ttsSettingsVisible"
+                            placement="bottom-end"
+                            :width="320"
+                            trigger="click"
+                        >
+                            <template #reference>
+                                <el-button circle class="tts-settings-btn" aria-label="语音播报设置">
+                                    <el-icon><Setting /></el-icon>
+                                </el-button>
+                            </template>
+                            <div class="tts-settings">
+                                <div
+                                    v-for="group in ttsSettingGroups"
+                                    :key="group.key"
+                                    class="tts-settings-group"
+                                >
+                                    <div class="tts-settings-title">{{ group.title }}播报</div>
+                                    <div class="tts-settings-row">
+                                        <span class="tts-settings-label">语音类别</span>
+                                        <el-select
+                                            v-model="group.config.voice"
+                                            size="small"
+                                            class="tts-settings-select"
+                                        >
+                                            <el-option
+                                                v-for="voice in TTS_VOICES"
+                                                :key="voice.value"
+                                                :label="voice.label"
+                                                :value="voice.value"
+                                            />
+                                        </el-select>
+                                    </div>
+                                    <div class="tts-settings-row">
+                                        <span class="tts-settings-label">音速</span>
+                                        <el-slider
+                                            v-model="group.config.rate"
+                                            :min="-50"
+                                            :max="100"
+                                            :step="1"
+                                            :show-tooltip="false"
+                                            class="tts-settings-slider"
+                                        />
+                                        <span class="tts-settings-value">{{ formatPercent(group.config.rate) }}</span>
+                                    </div>
+                                    <div class="tts-settings-row">
+                                        <span class="tts-settings-label">音调</span>
+                                        <el-slider
+                                            v-model="group.config.pitch"
+                                            :min="-100"
+                                            :max="100"
+                                            :step="1"
+                                            :show-tooltip="false"
+                                            class="tts-settings-slider"
+                                        />
+                                        <span class="tts-settings-value">{{ formatPitch(group.config.pitch) }}</span>
+                                    </div>
+                                    <div class="tts-settings-row">
+                                        <span class="tts-settings-label">声音大小</span>
+                                        <el-slider
+                                            v-model="group.config.volume"
+                                            :min="-100"
+                                            :max="100"
+                                            :step="1"
+                                            :show-tooltip="false"
+                                            class="tts-settings-slider"
+                                        />
+                                        <span class="tts-settings-value">{{ formatPercent(group.config.volume) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </el-popover>
+                    </div>
                     <el-button size="small" plain @click="toggleChatListWindow">
                         {{ broadcastRoomMessage.isOpenChatListWindow ? '关闭' : '开启' }}独立窗口
                     </el-button>
@@ -92,10 +172,10 @@
 
 <script setup lang="ts">
 import Right from './Right.vue';
-import { computed, onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { formatDate } from '../../utils/index';
-import { useBroadcastRoomMessage } from '../../store/broadcastRoomMessage';
+import { useBroadcastRoomMessage, TTS_VOICES } from '../../store/broadcastRoomMessage';
 import { useUserInfoStore } from '../../store/userInfo';
 import {
   cancelLoginWait,
@@ -110,6 +190,15 @@ import {
 const broadcastRoomMessage = useBroadcastRoomMessage();
 const userInfoStore = useUserInfoStore();
 const isDev = import.meta.env.DEV;
+
+/** 语音播报设置层 */
+const ttsSettingsVisible = ref(false);
+const ttsSettingGroups = computed(() => [
+    { key: 'chat' as const, title: '弹幕', config: broadcastRoomMessage.ttsSettings.chat },
+    { key: 'gift' as const, title: '礼物', config: broadcastRoomMessage.ttsSettings.gift },
+]);
+const formatPercent = (v: number) => `${v >= 0 ? '+' : ''}${v}%`;
+const formatPitch = (v: number) => `${v >= 0 ? '+' : ''}${v}Hz`;
 
 const statusInfo = computed(() => {
     switch (broadcastRoomMessage.connectCode) {
@@ -187,6 +276,41 @@ div[Home] {
             margin-bottom: var(--ui-space-2);
 
             .ui-section-title { margin: 0; }
+
+            .tts-control {
+                display: inline-flex;
+                align-items: center;
+                gap: 2px;
+                margin-left: auto;
+                padding: 2px 4px 2px var(--ui-space-3);
+                border: 1px solid var(--ui-border);
+                border-radius: var(--ui-radius-sm);
+                background: var(--ui-surface-raised);
+            }
+
+            .tts-switch {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                font-size: var(--ui-font-sm);
+                color: var(--ui-text-secondary);
+                white-space: nowrap;
+            }
+
+            .tts-settings-btn {
+                flex-shrink: 0;
+                width: 22px;
+                height: 22px;
+                margin: 0;
+                padding: 0;
+                border: none;
+                background: var(--ui-border);
+                color: var(--ui-text-secondary);
+
+                &:hover { background: var(--ui-border-strong); }
+
+                :deep(.el-icon) { font-size: 13px; }
+            }
         }
     }
 }
@@ -292,6 +416,55 @@ div[Home] {
 
     &__value {
         font-size: var(--ui-font-lg);
+    }
+}
+
+.tts-settings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-4);
+
+    .tts-settings-group + .tts-settings-group {
+        padding-top: var(--ui-space-3);
+        border-top: 1px solid var(--ui-border);
+    }
+
+    .tts-settings-title {
+        margin-bottom: var(--ui-space-2);
+        font-size: var(--ui-font-sm);
+        font-weight: 600;
+        color: var(--ui-text);
+    }
+
+    .tts-settings-row {
+        display: flex;
+        align-items: center;
+        gap: var(--ui-space-2);
+        min-height: 32px;
+
+        & + .tts-settings-row { margin-top: var(--ui-space-1); }
+    }
+
+    .tts-settings-label {
+        flex: 0 0 60px;
+        font-size: var(--ui-font-xs);
+        color: var(--ui-text-secondary);
+    }
+
+    .tts-settings-select { flex: 1 1 auto; min-width: 0; }
+
+    .tts-settings-slider {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .tts-settings-value {
+        flex: 0 0 44px;
+        text-align: right;
+        font-size: var(--ui-font-xs);
+        color: var(--ui-text-secondary);
+        font-variant-numeric: tabular-nums;
     }
 }
 

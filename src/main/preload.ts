@@ -42,6 +42,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 开发环境：清除抖音 Cookie 以重新验证登录流程
   clearDouyinSession: () => ipcRenderer.invoke('clear-douyin-session'),
 
+  // 弹幕 TTS：主进程用 Edge TTS 合成 mp3，返回字节数组
+  ttsSpeak: (text: string, style?: { voice?: string; rate?: string; pitch?: string; volume?: string }) =>
+    ipcRenderer.invoke('tts-speak', text, style),
+
   // 在线点歌：三个音乐平台共用，同一时间只有当前选中的平台生效
   openMusicLogin: (platform: string) => ipcRenderer.send('open-music-login', platform),
   musicCookieStatus: (platform: string) => invokeMusic('music-cookie-status', 'music-cookie-status', platform),

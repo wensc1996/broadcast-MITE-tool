@@ -296,6 +296,67 @@ export async function requestSong(
   return { ok: true, message: `已点：${song.name} - ${song.singer}` };
 }
 
+/** 当前平台搜索结果：带上平台标识，供手动点歌下拉展示 */
+export interface PlatformSearchItem {
+  key: string;
+  platform: MusicPlatformId;
+  song: MusicSong;
+}
+
+/** 在当前选中平台搜索歌曲，结果带上平台标识供下拉展示 */
+export async function searchCurrentPlatformSongs(keyword: string): Promise<PlatformSearchItem[]> {
+  const text = keyword.trim();
+  if (!text) return [];
+  const store = useMusicStore();
+  const platform = store.platform;
+  try {
+    const result = await window.electronAPI.musicSearch(platform, text);
+    if (!result.ok) return [];
+    return result.songs.map((song, index) => ({
+      key: `${platform}:${song.id}:${index}`,
+      platform,
+      song,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+const PLATFORM_NAMES: Record<MusicPlatformId, string> = {
+  qq: 'QQ 音乐',
+  netease: '网易云音乐',
+  kugou: '酷狗音乐',
+};
+
+/** 按搜索结果里选定的平台和歌曲直接入队，避免再次搜索取错同名歌曲 */
+export async function requestSelectedSong(
+  platform: MusicPlatformId,
+  song: MusicSong,
+  requester = '手动'
+): Promise<{ ok: boolean; message: string }> {
+  const store = useMusicStore();
+  const now = Date.now();
+  const cacheKey = `selected:${platform}:${song.id}`;
+  const last = lastRequestAt.get(cacheKey) || 0;
+  if (now - last < Math.max(0, store.cooldown) * 1000) {
+    return { ok: false, message: '这首歌刚点过，请稍后再点' };
+  }
+  lastRequestAt.set(cacheKey, now);
+
+  const item: MusicQueueItem = {
+    key: `${platform}:${song.id}:${now}`,
+    platform,
+    song,
+    requester,
+    requestedAt: now,
+    source: 'request',
+  };
+  if (store.queue.length >= Math.max(1, store.maxQueue)) store.queue.shift();
+  store.queue.push(item);
+  void playbackLoop();
+  return { ok: true, message: `已点：${song.name} - ${song.singer}（${PLATFORM_NAMES[platform]}）` };
+}
+
 /** 暂停 / 继续播放（暂停不会触发跳过，恢复后从当前进度继续） */
 export async function togglePause(): Promise<void> {
   const store = useMusicStore();

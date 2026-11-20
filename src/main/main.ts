@@ -3,6 +3,7 @@ import { join } from "path";
 import * as fs from 'fs';
 import { attachDouyinTap, fetchRoomInfo, installDouyinFix, isDouyinLoggedIn, parseRoomPageInfo, probeLog } from "./douyinFix";
 import { installMusic } from "./musicPlatforms";
+import { synthesizeSpeech } from "./tts";
 let mainWindow: BrowserWindow;
 interface ChildWindowCacheItem{
   pathName: string,
@@ -299,6 +300,12 @@ ipcMain.on("message", (event, message) => {
 
 ipcMain.on("message", (event, message) => {
   console.log(message);
+});
+
+// 弹幕 TTS：主进程合成 mp3，字节交回渲染层播放
+ipcMain.handle("tts-speak", async (_event, text: string, style?: { voice?: string; rate?: string; pitch?: string; volume?: string }) => {
+  const audio = await synthesizeSpeech(String(text || ''), style);
+  return audio ? Array.from(audio) : null;
 });
 
 ipcMain.on("open-child-window", (event, path, width, height) => {

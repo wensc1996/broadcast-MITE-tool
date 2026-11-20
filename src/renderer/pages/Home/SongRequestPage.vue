@@ -42,8 +42,27 @@
                 <el-input v-model="store.command" size="small" placeholder="点歌" />
             </div>
             <div class="manual-row">
-                <el-input v-model="manualSong" placeholder="输入歌名，如 安河桥" @keydown.enter="manualRequest" />
-                <el-button size="small" type="primary" @click="manualRequest">手动点歌</el-button>
+                <span class="ui-hint">手动点歌</span>
+                <el-select-v2
+                    v-model="selectedSongKey"
+                    :options="searchOptions"
+                    :remote-method="onSearchSongs"
+                    :loading="searchLoading"
+                    filterable
+                    remote
+                    clearable
+                    placeholder="输入歌名或歌手搜索当前平台"
+                    class="song-search"
+                    @change="onSelectSong"
+                >
+                    <template #default="{ item }">
+                        <div class="song-option">
+                            <span class="song-option__name">{{ item.song.name }}</span>
+                            <span class="song-option__meta">{{ formatSongMeta(item.song) }}</span>
+                            <span class="song-option__duration">{{ formatDuration(item.song.duration) }}</span>
+                        </div>
+                    </template>
+                </el-select-v2>
             </div>
             <div class="volume-row">
                 <span class="ui-hint">音量</span>
@@ -196,7 +215,8 @@ import {
   playSongNow,
   removeQueuedSong,
   refreshMusicCookieStatus,
-  requestSong,
+  requestSelectedSong,
+  searchCurrentPlatformSongs,
   setLoopPlaylist,
   setRepeatMode,
   setVolume,
@@ -230,6 +250,8 @@ const platformOptions: Array<{
 const activePlatform = ref<MusicPlatformId>(store.platform);
 watch(() => store.platform, (value) => {
   activePlatform.value = value;
+  searchOptions.value = [];
+  selectedSongKey.value = '';
   if (value === 'kugou') void loadPlaylists();
 });
 
@@ -250,8 +272,18 @@ watch(playlistLoginKey, (key) => {
 
 const cookieState = computed(() => store.cookieStates[activePlatform.value]);
 
-const manualSong = ref('');
 const volumeLocal = ref(Math.round(store.volume * 100));
+
+/** 手动点歌：当前平台远程搜索下拉 */
+interface SongSearchOption {
+  value: string;
+  label: string;
+  platform: MusicPlatformId;
+  song: MusicSong;
+}
+const searchOptions = ref<SongSearchOption[]>([]);
+const searchLoading = ref(false);
+const selectedSongKey = ref('');
 const lyricBox = ref<HTMLElement | null>(null);
 
 // 当前歌词行变化时，把它滚动到歌词框中部
@@ -294,22 +326,47 @@ const clearCookie = async () => {
   ElMessage.success(`已清除 ${result.removed} 条 Cookie`);
 };
 
-const manualRequest = async () => {
-  const name = manualSong.value.trim();
-  console.log('[点歌页] 手动点歌点击', { name, platform: store.platform, command: store.command, enabled: store.enabled });
-  window.electronAPI.probeLog?.(`[music] 手动点歌点击 name=${name} platform=${store.platform} command=${store.command} enabled=${store.enabled}`);
-  if (!name) {
-    ElMessage.warning('请输入歌名');
+const formatDuration = (seconds: number) => {
+  if (!seconds || seconds <= 0) return '';
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.floor(seconds % 60);
+  return `${minutes}:${String(rest).padStart(2, '0')}`;
+};
+
+const formatSongMeta = (song: MusicSong) =>
+  [song.singer, song.album].filter(Boolean).join(' · ');
+
+const onSearchSongs = async (keyword: string) => {
+  if (!keyword.trim()) {
+    searchOptions.value = [];
     return;
   }
-  const result = await requestSong(`${store.command || '点歌'} ${name}`, '手动', { ignoreEnabled: true });
-  console.log('[点歌页] 手动点歌结果', result);
-  if (result.ok) {
-    ElMessage.success(result.message);
-    manualSong.value = '';
-  } else {
-    ElMessage.warning(result.message);
+  searchLoading.value = true;
+  try {
+    const items = await searchCurrentPlatformSongs(keyword);
+    searchOptions.value = items.map((item) => ({
+      value: item.key,
+      label: `${item.song.name} - ${item.song.singer}`,
+      platform: item.platform,
+      song: item.song,
+    }));
+  } catch (error) {
+    searchOptions.value = [];
+    ElMessage.warning(`搜索失败：${String(error)}`);
+  } finally {
+    searchLoading.value = false;
   }
+};
+
+const onSelectSong = (value: string) => {
+  if (!value) return;
+  const option = searchOptions.value.find((item) => item.value === value);
+  if (!option) return;
+  void requestSelectedSong(option.platform, option.song, '手动').then((result) => {
+    if (result.ok) ElMessage.success(result.message);
+    else ElMessage.warning(result.message);
+    selectedSongKey.value = '';
+  });
 };
 
 const onVolumeChange = (value: number | string) => setVolume(Number(value) / 100);
@@ -434,6 +491,38 @@ div[SongRequestPage] {
 
     .ui-hint { margin: 0; flex-shrink: 0; }
     :deep(.el-input) { flex: 1 1 auto; min-width: 120px; }
+    :deep(.el-select-v2) { flex: 1 1 auto; min-width: 0; }
+}
+
+.song-option {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    min-width: 0;
+
+    &__name {
+        flex: 0 1 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__meta {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--ui-font-xs);
+        color: var(--ui-text-secondary);
+    }
+
+    &__duration {
+        flex-shrink: 0;
+        font-size: var(--ui-font-xs);
+        color: var(--ui-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
 }
 
 .volume-row {

@@ -127,6 +127,12 @@ export default interface ElectronApi {
   musicLyric: (platform: MusicPlatformId, song: MusicSong) => Promise<MusicLyricResult>;
   onMusicLoginChanged: (cb: (platform: MusicPlatformId) => void) => void;
 
+  // 弹幕 TTS：返回 mp3 字节数组，失败返回 null；style 控制音色/语速/音调/音量
+  ttsSpeak: (
+    text: string,
+    style?: { voice?: string; rate?: string; pitch?: string; volume?: string }
+  ) => Promise<number[] | null>;
+
   onChildWindowClosed: (cb: (pathName: string) => void) => void;
   onChildWindowResized: (
     cb: (data: { pathName: string; width: number; height: number }) => void
