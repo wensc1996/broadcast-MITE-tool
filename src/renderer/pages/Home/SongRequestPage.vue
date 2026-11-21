@@ -125,8 +125,14 @@
         <div v-if="store.platform === 'qq' || store.platform === 'netease' || store.platform === 'kugou'" class="ui-panel">
             <div class="panel-heading playlist-heading">
                 <h2 class="ui-section-title">{{ platformName(store.platform) }}歌单</h2>
-                <el-button v-if="playlistView === 'list'" size="small" plain :loading="store.playlistLoading" @click="refreshPlaylists">刷新歌单</el-button>
-                <el-button v-else size="small" plain @click="backToPlaylists">返回歌单</el-button>
+                <div class="playlist-heading__right">
+                    <el-radio-group v-if="playlistView === 'list' && hasPlaylistCategory" v-model="playlistTab" size="small">
+                        <el-radio-button value="created">自建歌单</el-radio-button>
+                        <el-radio-button value="collected">收藏歌单</el-radio-button>
+                    </el-radio-group>
+                    <el-button v-if="playlistView === 'list'" size="small" plain :loading="store.playlistLoading" @click="refreshPlaylists">刷新歌单</el-button>
+                    <el-button v-else size="small" plain @click="backToPlaylists">返回歌单</el-button>
+                </div>
             </div>
 
             <template v-if="playlistView === 'list'">
@@ -134,12 +140,12 @@
                 <div v-if="store.playlistError" class="ui-notice is-warning" role="alert">
                     {{ store.playlistError }}
                 </div>
-                <div v-if="!store.playlists.length && !store.playlistLoading" class="ui-empty">
-                    <span>{{ cookieState.loggedIn ? '未获取到歌单' : `登录${platformName(store.platform)}后自动展示你的歌单` }}</span>
+                <div v-if="!filteredPlaylists.length && !store.playlistLoading" class="ui-empty">
+                    <span>{{ cookieState.loggedIn ? '该分类暂无歌单' : `登录${platformName(store.platform)}后自动展示你的歌单` }}</span>
                 </div>
                 <div class="playlist-cards">
                     <div
-                        v-for="playlist in store.playlists"
+                        v-for="playlist in filteredPlaylists"
                         :key="playlist.id"
                         class="playlist-card"
                         :class="{ 'is-active': playlist.id === store.activePlaylistId }"
@@ -307,7 +313,10 @@ watch(() => store.lyricIndex, async (index) => {
 const platformName = (id: MusicPlatformId) =>
   platformOptions.find((option) => option.id === id)?.name || id;
 
-const onTabChange = (name: string | number) => switchMusicPlatform(name as MusicPlatformId);
+const onTabChange = (name: string | number) => {
+  playlistTab.value = 'created';
+  switchMusicPlatform(name as MusicPlatformId);
+};
 
 const openLogin = () => window.electronAPI.openMusicLogin(activePlatform.value);
 
@@ -374,6 +383,14 @@ const playQueuedSong = (item: MusicQueueItem) => playSongNow(item);
 
 /** 歌单区视图：list=卡片列表，songs=歌单歌曲二级页 */
 const playlistView = ref<'list' | 'songs'>('list');
+/** 歌单分类 tab（QQ 音乐、网易云音乐有自建/收藏区分） */
+const playlistTab = ref<'created' | 'collected'>('created');
+const hasPlaylistCategory = computed(() => store.platform === 'qq' || store.platform === 'netease');
+const filteredPlaylists = computed(() =>
+  hasPlaylistCategory.value
+    ? store.playlists.filter((item) => (item.source || 'created') === playlistTab.value)
+    : store.playlists
+);
 /** 正在浏览（查看）的歌单，仅用于展示，切换播放由「播放整个歌单」触发 */
 const browsingPlaylist = ref<MusicPlaylist | null>(null);
 const browsingSongs = ref<MusicSong[]>([]);
@@ -627,8 +644,16 @@ div[SongRequestPage] {
     align-items: center;
     justify-content: space-between;
     gap: var(--ui-space-2);
+    flex-wrap: wrap;
 
     .ui-section-title { margin: 0; }
+
+    &__right {
+        display: flex;
+        align-items: center;
+        gap: var(--ui-space-2);
+        flex-wrap: wrap;
+    }
 }
 
 .queue-header {

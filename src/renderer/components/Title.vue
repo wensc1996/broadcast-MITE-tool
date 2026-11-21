@@ -15,6 +15,18 @@
             <div class="right no-drag row ai-c">
                 <img src="../assets/icons/dev-icon.png" alt="" aria-label="开发者工具" role="button" tabindex="0"
                     class="dev-icon" @click="openDevTool" @keyup.enter="openDevTool" v-if="devShow" />
+                <!-- 点歌/游戏触发/加班子窗口：字体大小倍率（悬浮展开滑轨） -->
+                <el-tooltip effect="dark" placement="bottom" :visible="fontSliderVisible" v-if="isFontScaleWindow">
+                    <template #content>
+                        <div class="font-slider-pop" @mouseenter="onFontPopEnter" @mouseleave="onFontPopLeave">
+                            <span class="font-slider-label">字体 {{ Math.round((currentSettings.fontScale ?? 1) * 100) }}%</span>
+                            <el-slider v-model="fontScaleLocal" :min="0.6" :max="2" :step="0.05" :format-tooltip="formatFontScale" />
+                        </div>
+                    </template>
+                    <el-icon class="font-scale-icon" title="字体大小" @mouseenter="onFontIconEnter" @mouseleave="onFontIconLeave">
+                        <ZoomIn />
+                    </el-icon>
+                </el-tooltip>
                 <div class="skin row ai-c"  v-if="windowActions?.includes('child')">
                     <img src="../assets/icons/lock-icon.png" title="取消置顶" alt="" aria-label="取消置顶" role="button" tabindex="0"
                         v-if="currentSettings.onTop" class="lock-icon" @click="toggleOnTop" @keyup.enter="toggleOnTop" />
@@ -67,6 +79,30 @@ const props = defineProps<{
     title: string
 }>();
 const currentSettings = settingsHikeStore.getCurrentPathSetting(route)
+
+// 点歌、游戏触发、加班子窗口显示字体倍率控件
+const isFontScaleWindow = computed(() =>
+    ['SongRequestWindow', 'GameTriggerWindow', 'OvertimeWindow'].includes(String(route.name ?? ''))
+);
+const fontSliderVisible = ref(false);
+let fontSliderCloseTimer: ReturnType<typeof setTimeout> | null = null;
+const openFontSlider = () => {
+    if (fontSliderCloseTimer) { clearTimeout(fontSliderCloseTimer); fontSliderCloseTimer = null; }
+    fontSliderVisible.value = true;
+};
+const closeFontSliderSoon = () => {
+    if (fontSliderCloseTimer) clearTimeout(fontSliderCloseTimer);
+    fontSliderCloseTimer = setTimeout(() => { fontSliderVisible.value = false; }, 200);
+};
+const onFontIconEnter = () => openFontSlider();
+const onFontIconLeave = () => closeFontSliderSoon();
+const onFontPopEnter = () => openFontSlider();
+const onFontPopLeave = () => closeFontSliderSoon();
+const fontScaleLocal = computed<number>({
+    get: () => currentSettings?.fontScale ?? 1,
+    set: (value: number) => { if (currentSettings) currentSettings.fontScale = value; },
+});
+const formatFontScale = (value: number) => `${Math.round(value * 100)}%`;
 
 // 子窗口标题栏背景比界面背景加深一点（主窗口由设计系统接管，不参与）
 const isChildWindow = computed(() => route.path.startsWith('/Child/'));
@@ -246,6 +282,31 @@ div[Title] {
         height: 22px;
         width: 22px;
         cursor: pointer;
+    }
+
+    .font-scale-icon {
+        font-size: 20px;
+        color: #fff;
+        cursor: pointer;
+        padding: 4px;
+    }
+
+    .font-slider-pop {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 200px;
+        padding: 4px 0;
+
+        .font-slider-label {
+            flex-shrink: 0;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .el-slider {
+            flex: 1;
+        }
     }
 
     .opcity-bar {

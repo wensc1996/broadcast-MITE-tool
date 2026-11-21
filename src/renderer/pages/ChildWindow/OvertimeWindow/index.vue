@@ -1,5 +1,6 @@
 <template>
     <div TriggerWindow
+        :style="{ zoom: fontScale }"
         @mouseenter="handleIgnoreMouse(true)"
         @mouseleave="handleIgnoreMouse(false)">
         <table>
@@ -87,6 +88,7 @@ const getGiftAction = (triggerItem: any) => {
 }
 const settingsHikeStore = useSettingsHikeStore()
 const settingStore = settingsHikeStore.getCurrentPathSetting(route)
+const fontScale = computed(() => settingStore?.fontScale ?? 1)
 const handleIgnoreMouse = (flag: boolean) => {
     if (flag) {
         if (settingStore.onTop) {

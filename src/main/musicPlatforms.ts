@@ -196,11 +196,12 @@ const qq: MusicPlatformAdapter = {
         const message = String(json.msg || json.message || json.errmsg || '获取歌单失败');
         return { ok: false, playlists: [], reason: `QQ 返回 ${json.code}：${message}` };
       }
-      const toPlaylist = (item: any) => ({
+      const toPlaylist = (item: any, source: 'created' | 'collected' = 'created') => ({
         id: String(item?.dissid ?? item?.id ?? item?.tid ?? item?.dissId ?? ''),
         name: String(item?.dissname || item?.title || item?.name || '未命名歌单'),
         count: pickPlaylistCount(item),
         cover: String(item?.picurl || item?.logo || item?.imgkey || ''),
+        source,
       });
 
       // 「我喜欢」：个人主页响应 data.mymusic 中的项（title 含「我喜欢」或 type===1）
@@ -211,35 +212,116 @@ const qq: MusicPlatformAdapter = {
           (item.type === 1 || /我喜欢/i.test(String(item.title || item.dissname || item.name || '')))
       );
 
-      const candidates: any[] = [
-        json?.data?.mydiss?.list,
+      // 通用：从接口结果里宽松提取歌单数组（兼容 fav CGI 的 disslist 等字段）
+      const pickList = (result: any): any[] => {
+        const data = result?.data ?? result ?? {};
+        if (Array.isArray(data)) return data;
+        const keys = [
+          'cdlist', 'disslist', 'dissList', 'playlist', 'list', 'playlists', 'favList', 'vectorPlaylist',
+          'itemList', 'playlistInfo', 'dirList', 'vecPlaylistInfo', 'vPlaylist',
+          'favPlaylist', 'collectList', 'playlistVec', 'songlist',
+        ];
+        for (const key of keys) {
+          const value = data[key];
+          if (Array.isArray(value)) return value;
+          if (value && typeof value === 'object') {
+            for (const sub of ['list', 'playlist', 'items', 'dissList', 'vecPlaylist', 'vectorPlaylist', 'info', 'vecPlaylistInfo']) {
+              if (Array.isArray(value[sub])) return value[sub];
+            }
+          }
+        }
+        return [];
+      };
+
+      // 个人主页：mydiss 下可能同时含自建与收藏歌单，收集所有数组字段而非只取第一个
+      const collectArrays = (obj: any): any[][] => {
+        const arrays: any[][] = [];
+        if (!obj || typeof obj !== 'object') return arrays;
+        for (const value of Object.values(obj)) {
+          if (Array.isArray(value)) arrays.push(value);
+        }
+        return arrays;
+      };
+      const profileList: any[] = [];
+      const mydiss = json?.data?.mydiss;
+      if (mydiss) {
+        // 优先取 list，其余 mydiss 子数组（收藏等）一并收集
+        for (const arr of collectArrays(mydiss)) profileList.push(...arr);
+      }
+      // 兜底：其它常见顶层歌单字段
+      for (const candidate of [
         json?.data?.createdDissList,
         json?.data?.createdList,
         json?.data?.creator?.playlist,
         json?.data?.creator?.playlists,
+        json?.data?.collectList,
+        json?.data?.collectDissList,
         json?.data?.playlist,
         json?.data?.playlists,
-        json?.mydiss?.list,
-        json?.playlists,
-      ];
-      const list: any[] = candidates.find((item) => Array.isArray(item)) || [];
+      ]) {
+        if (Array.isArray(candidate)) profileList.push(...candidate);
+      }
+      console.log(`[music-playlists] 个人主页 mydiss 字段: ${mydiss ? Object.keys(mydiss).join(',') : '无'}，收集歌单=${profileList.length}`);
+
+      // 收藏歌单：与 profile 同系的 fav CGI，GET + Cookie 即可，reqtype=3 表示收藏歌单
+      const favLists: any[][] = [];
+      try {
+        const skey = pickQqSkey(cookies);
+        const gtk = getGTK(skey);
+        const favParams = new URLSearchParams({
+          g_tk: String(gtk),
+          loginUin: uin,
+          hostUin: '0',
+          format: 'json',
+          inCharset: 'utf-8',
+          outCharset: 'utf-8',
+          notice: '0',
+          platform: 'yqq.json',
+          needNewCode: '0',
+          ct: '20',
+          cid: '205360956',
+          userid: String(numericUin),
+          reqtype: '3',
+          sin: '0',
+          ein: '500',
+        });
+        const favResult = await httpGet(
+          `https://c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg?${favParams.toString()}`,
+          `https://y.qq.com/portal/profile.html?uin=${numericUin}`
+        );
+        if (favResult.status === 200) {
+          let favJson: any;
+          try { favJson = JSON.parse(favResult.text); } catch { favJson = parseJsonp(favResult.text); }
+          const favData = favJson?.data || {};
+          console.log(`[music-playlists] 收藏歌单接口 code=${favJson?.code} subcode=${favJson?.subcode} msg=${favJson?.msg || ''} data字段=${Object.keys(favData).join(',')}`);
+          const favList = pickList(favData);
+          if (favList.length) {
+            favLists.push(favList);
+            console.log(`[music-playlists] 收藏歌单样本: ${JSON.stringify(favList[0]).slice(0, 500)}`);
+          }
+        } else {
+          console.log(`[music-playlists] 收藏歌单接口 HTTP ${favResult.status}`);
+        }
+      } catch (error) {
+        console.log(`[music-playlists] 收藏歌单接口异常: ${String(error)}`);
+      }
 
       const seen = new Set<string>();
-      const playlists: Array<{ id: string; name: string; count: number; cover: string }> = [];
-      // 「我喜欢」固定排在首位，作为默认歌单
-      for (const item of likedItems) {
-        const playlist = toPlaylist(item);
-        if (!playlist.id || playlist.id === '0' || seen.has(playlist.id)) continue;
-        playlist.name = '我喜欢';
+      const playlists: Array<{ id: string; name: string; count: number; cover: string; source: 'created' | 'collected' }> = [];
+      const push = (item: any, source: 'created' | 'collected', forceName?: string) => {
+        const playlist = toPlaylist(item, source);
+        if (!playlist.id || playlist.id === '0' || seen.has(playlist.id)) return;
+        if (forceName) playlist.name = forceName;
         seen.add(playlist.id);
         playlists.push(playlist);
-      }
-      for (const item of list) {
-        const playlist = toPlaylist(item);
-        if (!playlist.id || playlist.id === '0' || seen.has(playlist.id)) continue;
-        seen.add(playlist.id);
-        playlists.push(playlist);
-      }
+      };
+      // 「我喜欢」归入自建歌单，固定排在首位
+      for (const item of likedItems) push(item, 'created', '我喜欢');
+      // 个人主页自建（cdlist/fav 里可能含同名，按 dissid 去重）
+      for (const item of profileList) push(item, 'created');
+      // 收藏歌单接口
+      for (const list of favLists) for (const item of list) push(item, 'collected');
+      console.log(`[music-playlists] 合并后歌单总数=${playlists.length}（自建=${playlists.filter((p) => p.source === 'created').length} 收藏=${playlists.filter((p) => p.source === 'collected').length}）`);
       return { ok: true, playlists };
     } catch (error) {
       return { ok: false, playlists: [], reason: String(error) };
@@ -543,32 +625,31 @@ const netease: MusicPlatformAdapter = {
         return { ok: false, playlists: [], reason: `网易云返回 code=${json?.code}` };
       }
       const list: any[] = Array.isArray(json?.playlist) ? json.playlist : [];
-      const toPlaylist = (item: any) => ({
+      const toPlaylist = (item: any, source: 'created' | 'collected') => ({
         id: String(item?.id ?? ''),
         name: String(item?.name || '未命名歌单'),
         count: Number(item?.trackCount || 0),
         cover: String(item?.coverImgUrl || '').replace(/^http:\/\//, 'https://'),
+        source,
       });
+      const uid = String(account.uid ?? '');
+      const isCreated = (item: any) =>
+        item?.creator?.userId != null && String(item.creator.userId) === uid;
+
       const seen = new Set<string>();
-      const playlists: Array<{ id: string; name: string; count: number; cover: string }> = [];
-      // 「我喜欢的音乐」固定排在首位，作为默认歌单
-      const liked = list.find(
-        (item) => item?.specialType === 1 || /我喜欢的音乐|我喜欢/.test(String(item?.name || ''))
-      );
-      if (liked) {
-        const playlist = toPlaylist(liked);
-        playlist.name = '我喜欢';
-        if (playlist.id) {
-          seen.add(playlist.id);
-          playlists.push(playlist);
-        }
-      }
-      for (const item of list) {
-        const playlist = toPlaylist(item);
-        if (!playlist.id || seen.has(playlist.id)) continue;
+      const playlists: Array<{ id: string; name: string; count: number; cover: string; source: 'created' | 'collected' }> = [];
+      const push = (item: any, source: 'created' | 'collected') => {
+        const playlist = toPlaylist(item, source);
+        if (!playlist.id || seen.has(playlist.id)) return;
         seen.add(playlist.id);
         playlists.push(playlist);
+      };
+      // 自建歌单：creator.userId == 当前账号（「我喜欢的音乐」也在其中）；其余为收藏歌单
+      for (const item of list) {
+        if (seen.has(String(item?.id ?? ''))) continue;
+        push(item, isCreated(item) ? 'created' : 'collected');
       }
+      console.log(`[music-playlists] 网易云歌单分类：自建=${playlists.filter((p) => p.source === 'created').length} 收藏=${playlists.filter((p) => p.source === 'collected').length}`);
       return { ok: true, playlists };
     } catch (error) {
       return { ok: false, playlists: [], reason: String(error) };
@@ -1049,6 +1130,8 @@ function getAdapter(platform: MusicPlatformId): MusicPlatformAdapter | null {
 let loginWindow: BrowserWindow | null = null;
 let autoCloseTimer: ReturnType<typeof setInterval> | null = null;
 let loginAdapter: MusicPlatformAdapter | null = null;
+/** 本次打开登录窗口是否启用「登录成功后自动关闭」：仅未登录时打开才启用 */
+let autoCloseArmed = false;
 
 /** 登录成功后自动关闭登录窗口 */
 const AUTO_CLOSE_LOGIN_WINDOW = true;
@@ -1073,6 +1156,8 @@ function stopAutoClose(): void {
  */
 async function tryAutoCloseLogin(adapter: MusicPlatformAdapter): Promise<void> {
   if (!AUTO_CLOSE_LOGIN_WINDOW) return;
+  // 仅在「打开时未登录」的会话里自动关闭；已登录打开时保持窗口不关
+  if (!autoCloseArmed) return;
   if (!loginWindow || loginWindow.isDestroyed() || loginAdapter?.id !== adapter.id) return;
   try {
     const status = await adapter.status();
@@ -1086,18 +1171,29 @@ async function tryAutoCloseLogin(adapter: MusicPlatformAdapter): Promise<void> {
   }
 }
 
-function startAutoClose(adapter: MusicPlatformAdapter): void {
+function startAutoClose(adapter: MusicPlatformAdapter, armed: boolean): void {
   stopAutoClose();
   loginAdapter = adapter;
+  autoCloseArmed = armed;
+  if (!armed) return;
   // 页面加载/跳转后稍作延迟再检测，给 Cookie 写入会话留出时间
   autoCloseTimer = setInterval(() => void tryAutoCloseLogin(adapter), 1000);
 }
 
-function openLoginWindow(adapter: MusicPlatformAdapter): void {
+async function openLoginWindow(adapter: MusicPlatformAdapter): Promise<void> {
+  // 打开时已登录 → 不武装自动关闭，窗口保持打开供用户浏览/操作
+  let loggedInAtOpen = false;
+  try {
+    loggedInAtOpen = Boolean((await adapter.status()).loggedIn);
+  } catch {
+    loggedInAtOpen = false;
+  }
+  const armed = !loggedInAtOpen;
+
   if (loginWindow && !loginWindow.isDestroyed()) {
     loginWindow.loadURL(adapter.loginUrl);
     loginWindow.focus();
-    startAutoClose(adapter);
+    startAutoClose(adapter, armed);
     notifyLoginChanged(adapter.id);
     return;
   }
@@ -1124,10 +1220,11 @@ function openLoginWindow(adapter: MusicPlatformAdapter): void {
   loginWindow.on('closed', () => {
     loginWindow = null;
     stopAutoClose();
+    autoCloseArmed = false;
     loginAdapter = null;
     notifyLoginChanged(adapter.id);
   });
-  startAutoClose(adapter);
+  startAutoClose(adapter, armed);
   notifyLoginChanged(adapter.id);
 }
 
@@ -1167,7 +1264,7 @@ export function installMusic(): void {
 
   ipcMain.on('open-music-login', (_event, platform: MusicPlatformId) => {
     const adapter = getAdapter(platform);
-    if (adapter) openLoginWindow(adapter);
+    if (adapter) void openLoginWindow(adapter);
   });
 
   ipcMain.handle('music-cookie-status', async (_event, platform: MusicPlatformId) => {

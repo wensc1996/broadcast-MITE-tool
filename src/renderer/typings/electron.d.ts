@@ -59,6 +59,7 @@ export interface MusicPlaylist {
   name: string;
   count: number;
   cover?: string;
+  source?: 'created' | 'collected';
 }
 
 export interface MusicPlaylistResult {

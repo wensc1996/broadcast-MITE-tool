@@ -24,6 +24,8 @@ export interface MusicPlaylist {
   name: string;
   count: number;
   cover?: string;
+  /** 歌单分类：自建 / 收藏（「我喜欢」归入自建） */
+  source?: 'created' | 'collected';
 }
 
 export interface MusicPlaylistResult {

@@ -1,5 +1,6 @@
 <template>
     <div SongRequestWindow
+        :style="{ zoom: fontScale }"
         @mouseenter="handleIgnoreMouse(true)"
         @mouseleave="handleIgnoreMouse(false)">
         <div class="song-window">
@@ -77,6 +78,7 @@ const activePlaylistName = computed(
 
 const settingsHikeStore = useSettingsHikeStore();
 const settingStore = settingsHikeStore.getCurrentPathSetting(route);
+const fontScale = computed(() => settingStore?.fontScale ?? 1);
 const handleIgnoreMouse = (flag: boolean) => {
     if (flag && settingStore?.onTop) {
         window.electronAPI.setIgnoreMouseEvent(true, { forward: true }, route.path);

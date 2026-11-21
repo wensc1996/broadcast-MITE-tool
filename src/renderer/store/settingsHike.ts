@@ -9,6 +9,8 @@ interface PathSetting {
     onTop: boolean;
     /** 独立窗口初始宽高；用户拖拽后的值会覆盖这里并随 pathSetting 一起持久化 */
     size?: [number, number];
+    /** 子窗口内容字体大小倍率（点歌/游戏触发/加班子窗口用） */
+    fontScale?: number;
 }
 
 /** 所有窗口配置的唯一默认值来源，改初始宽高只需动这里 */
@@ -32,6 +34,7 @@ const DEFAULT_PATH_SETTINGS: PathSetting[] = [{
     backgroundColor: 'rgba(0,0,0,0.6)',
     onTop: false,
     size: [400, 500],
+    fontScale: 1,
 }, {
     pathName: 'OvertimeWindow',
     smaller: false,
@@ -39,6 +42,7 @@ const DEFAULT_PATH_SETTINGS: PathSetting[] = [{
     backgroundColor: 'rgba(0,0,0,0.6)',
     onTop: false,
     size: [400, 500],
+    fontScale: 1,
 }, {
     pathName: 'SongRequestWindow',
     smaller: false,
@@ -46,6 +50,7 @@ const DEFAULT_PATH_SETTINGS: PathSetting[] = [{
     backgroundColor: 'rgba(0,0,0,0.6)',
     onTop: false,
     size: [360, 200],
+    fontScale: 1,
 }];
 
 const cloneDefaults = (): PathSetting[] =>
